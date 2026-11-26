@@ -87,17 +87,12 @@ export const LightingView: React.FC<LightingViewProps> = ({
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-5">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight" style={{ color: "var(--text-primary)" }}>
-            {t("mode_title")}
-          </h2>
-          <p className="mt-0.5 text-sm" style={{ color: "var(--text-secondary)" }}>
-            {t("mode_subtitle")}
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold tracking-tight" style={{ color: "var(--text-primary)" }}>
+          {t("mode_title")}
+        </h2>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <button
             onClick={() =>
               commit({
@@ -109,7 +104,7 @@ export const LightingView: React.FC<LightingViewProps> = ({
               })
             }
             disabled={applying}
-            className="ghost-btn flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-emerald-400"
+            className="ghost-btn flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
           >
             <Power className="h-3.5 w-3.5" />
             {t("btn_turn_on_leds")}
@@ -124,7 +119,7 @@ export const LightingView: React.FC<LightingViewProps> = ({
               })
             }
             disabled={applying}
-            className="ghost-btn flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-rose-400"
+            className="ghost-btn flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
           >
             <PowerOff className="h-3.5 w-3.5" />
             {t("btn_turn_off_leds")}
@@ -133,7 +128,7 @@ export const LightingView: React.FC<LightingViewProps> = ({
           <button
             onClick={() => onChangeAndApply(draft)}
             disabled={applying}
-            className="accent-btn flex items-center gap-2 px-4 py-2 text-xs"
+            className="accent-btn flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
           >
             <Check className="h-3.5 w-3.5" />
             {t("btn_apply_lighting")}
@@ -185,12 +180,6 @@ export const LightingView: React.FC<LightingViewProps> = ({
                 }}
               >
                 <span className="truncate">{t(m.key)}</span>
-                {selected && (
-                  <span
-                    className="h-1.5 w-1.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: "var(--accent)" }}
-                  />
-                )}
               </button>
             );
           })}
@@ -207,7 +196,7 @@ export const LightingView: React.FC<LightingViewProps> = ({
               <h3 className="text-sm font-semibold">{t("mode_color_section")}</h3>
             </div>
 
-            <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium">
               <span style={{ color: "var(--text-secondary)" }}>{t("mode_rainbow")}</span>
               <input
                 type="checkbox"
@@ -217,10 +206,6 @@ export const LightingView: React.FC<LightingViewProps> = ({
               />
             </label>
           </div>
-
-          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-            {t("mode_rainbow_desc")}
-          </p>
 
           <div
             className={`flex flex-col gap-3 transition-opacity ${

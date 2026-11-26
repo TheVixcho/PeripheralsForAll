@@ -2,7 +2,7 @@ use chrono::{Datelike, Local, Timelike};
 use hidapi::{HidApi, HidDevice};
 use parking_lot::Mutex;
 use std::ffi::CString;
-use std::fs::{File, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::io::AsRawFd;
@@ -14,7 +14,9 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 
 use crate::config::gallery_dir;
-use crate::image_processor::process_image_or_gif;
+use crate::image_processor::{
+    build_solid_color_payload, process_image_or_gif, ProcessedTftMedia,
+};
 use crate::keyboards::defs::*;
 use crate::logger::AppLogger;
 
@@ -33,6 +35,43 @@ const START_MODE_PKT: [u8; PACKET_LENGTH] = control_packet(MODE_COMMAND, 0x00, 0
 const START_SLEEP_PKT: [u8; PACKET_LENGTH] = control_packet(SLEEP_COMMAND, 0x01, 0x01);
 const START_TIME_PKT: [u8; PACKET_LENGTH] = control_packet(TIME_COMMAND, 0x00, 0x01);
 const CUSTOM_LIGHT_PKT: [u8; PACKET_LENGTH] = control_packet(CUSTOM_LIGHT_COMMAND, 0x00, 0x09);
+
+/// Scan Linux sysfs for physically connected AK820 Pro USB cable or 2.4GHz dongle (works without root).
+fn detect_ak820_sysfs() -> Option<u16> {
+    let Ok(entries) = fs::read_dir("/sys/bus/usb/devices") else {
+        return None;
+    };
+    let mut found_wireless = None;
+    for entry in entries.flatten() {
+        let dir = entry.path();
+        let vid = fs::read_to_string(dir.join("idVendor"))
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase();
+        if u16::from_str_radix(&vid, 16).ok() != Some(AJAZZ_VID) {
+            continue;
+        }
+        let pid_str = fs::read_to_string(dir.join("idProduct"))
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase();
+        if let Ok(pid) = u16::from_str_radix(&pid_str, 16) {
+            if pid == AK820PRO_PID || pid == AK820PRO_PID_ALT {
+                return Some(pid);
+            }
+            if pid == AK820PRO_PID_WIRELESS {
+                let prod = fs::read_to_string(dir.join("product"))
+                    .unwrap_or_default()
+                    .trim()
+                    .to_string();
+                if prod == "2.4G Dongle" {
+                    found_wireless = Some(pid);
+                }
+            }
+        }
+    }
+    found_wireless
+}
 
 struct Ak820Inner {
     wired_handle: Option<HidDevice>,
@@ -116,19 +155,32 @@ impl Ak820Pro {
         let wired = inner.wired_handle.is_some();
         let wireless = inner.wireless_handle.is_some();
         let connected = wired || wireless;
-        let connection_summary = match (wired, wireless) {
-            (true, true) => "USB Cable + 2.4GHz Dongle".to_string(),
-            (true, false) => "USB Cable".to_string(),
-            (false, true) => "2.4GHz Dongle".to_string(),
-            (false, false) => "Disconnected".to_string(),
+        let sysfs_pid = if connected {
+            Some(inner.pid)
+        } else {
+            detect_ak820_sysfs()
         };
+        let detected = sysfs_pid.is_some();
+        let needs_udev = detected && !connected;
+        let pid = sysfs_pid.unwrap_or(inner.pid);
+
+        let connection_summary = match (wired, wireless, needs_udev) {
+            (true, true, _) => "USB Cable + 2.4GHz Dongle".to_string(),
+            (true, false, _) => "USB Cable".to_string(),
+            (false, true, _) => "2.4GHz Dongle".to_string(),
+            (false, false, true) => "Permission Required (udev)".to_string(),
+            (false, false, false) => "Disconnected".to_string(),
+        };
+
         DeviceStatus {
+            detected,
+            needs_udev,
             connected,
             wired,
             wireless,
             display_available: inner.disp_file.is_some(),
-            pid: inner.pid,
-            pid_hex: format!("0x{:04x}", inner.pid),
+            pid,
+            pid_hex: format!("0x{pid:04x}"),
             wired_path: inner.wired_path.clone(),
             wireless_path: inner.wireless_path.clone(),
             disp_path: inner.disp_path.clone(),
@@ -210,7 +262,6 @@ impl Ak820Pro {
             inner.product_name = prod;
         }
 
-        // Open Wired USB command & TFT display channels if present
         if let Some(ref path) = cmd_path_wired {
             if let Ok(c_path) = CString::new(path.as_str()) {
                 match api.open_path(&c_path) {
@@ -250,7 +301,6 @@ impl Ak820Pro {
             }
         }
 
-        // Open Wireless 2.4GHz dongle channel if present (supports simultaneous dual connection)
         if let Some(ref wpath) = cmd_path_wireless {
             if let Ok(c_path) = CString::new(wpath.as_str()) {
                 match api.open_path(&c_path) {
@@ -292,7 +342,7 @@ impl Ak820Pro {
             return false;
         }
         let mut report = [0u8; 65];
-        report[0] = 0x00; // Report ID 0x00 for unnumbered HID reports
+        report[0] = 0x00;
         report[1..65].copy_from_slice(payload64);
 
         let mut ok = false;
@@ -383,10 +433,11 @@ impl Ak820Pro {
             Self::open_unlocked(inner, logger)?;
         }
 
-        let mut data = [0u8; PACKET_LENGTH];
-        data[8] = sleep_time as u8;
-        data[62] = 0xaa;
-        data[63] = 0x55;
+        let settings = Ak820SystemSettings {
+            sleep_delay: sleep_time as u8,
+            ..Ak820SystemSettings::default()
+        };
+        let data = build_system_packet(&settings);
 
         Self::send_packet(inner, &START_PKT);
         Self::send_packet(inner, &START_SLEEP_PKT);
@@ -429,6 +480,41 @@ impl Ak820Pro {
         Ok(())
     }
 
+    pub fn apply_system_settings(&self, settings: &Ak820SystemSettings) -> Result<(), String> {
+        let mut guard = self.inner.lock();
+        if guard.wired_handle.is_none() && guard.wireless_handle.is_none() {
+            Self::open_unlocked(&mut guard, &self.logger)?;
+        }
+
+        let data = build_system_packet(settings);
+        self.logger.info(format!(
+            "Applying AK820 hardware settings (WinLock:{}, AltF4Lock:{}, AltTabLock:{}, FnToggle:{}, Sleep:{}, Response:{})...",
+            settings.block_win,
+            settings.block_alt_f4,
+            settings.block_alt_tab,
+            settings.fn_toggle,
+            settings.sleep_delay,
+            settings.response_level
+        ));
+
+        Self::send_packet(&guard, &START_PKT);
+        Self::send_packet(&guard, &START_SLEEP_PKT);
+        Self::handshake(&guard);
+        let sent = Self::send_packet(&guard, &data);
+        Self::send_packet(&guard, &SAVE_PKT);
+        Self::handshake(&guard);
+
+        if !sent {
+            let err = "Failed to send AK820 hardware system settings.".to_string();
+            self.logger.error(err.clone());
+            return Err(err);
+        }
+
+        self.logger
+            .success("AK820 Pro hardware settings applied successfully.");
+        Ok(())
+    }
+
     pub fn set_per_key_rgb(&self, key_colors: &[KeyColor]) -> Result<(), String> {
         let mut guard = self.inner.lock();
         if guard.wired_handle.is_none() && guard.wireless_handle.is_none() {
@@ -463,7 +549,6 @@ impl Ak820Pro {
 
         Self::send_packet(&guard, &SAVE_PKT);
 
-        // Switch keyboard lighting mode to CUSTOM (0x80)
         Self::set_mode_unlocked(
             &mut guard,
             &self.logger,
@@ -482,31 +567,30 @@ impl Ak820Pro {
     }
 
     pub fn sync_clock(&self, slot: u8) -> Result<(), String> {
+        let now = Local::now();
+        let req = CustomClockRequest {
+            year: now.year() as u16,
+            month: now.month() as u8,
+            day: now.day() as u8,
+            hour: now.hour() as u8,
+            minute: now.minute() as u8,
+            second: now.second() as u8,
+        };
+        self.set_custom_clock(slot, &req)
+    }
+
+    pub fn set_custom_clock(&self, slot: u8, clock: &CustomClockRequest) -> Result<(), String> {
         let mut guard = self.inner.lock();
         if guard.wired_handle.is_none() && guard.wireless_handle.is_none() {
             Self::open_unlocked(&mut guard, &self.logger)?;
         }
 
-        let now = Local::now();
         self.logger.info(format!(
-            "Synchronizing keyboard RTC clock to {}...",
-            now.format("%Y-%m-%d %H:%M:%S")
+            "Setting AK820 TFT RTC clock to {:04}-{:02}-{:02} {:02}:{:02}:{:02}...",
+            clock.year, clock.month, clock.day, clock.hour, clock.minute, clock.second
         ));
 
-        let mut time_data = [0u8; PACKET_LENGTH];
-        time_data[0] = 0x00;
-        time_data[1] = slot;
-        time_data[2] = 0x5a;
-        time_data[3] = (now.year() % 100) as u8;
-        time_data[4] = now.month() as u8;
-        time_data[5] = now.day() as u8;
-        time_data[6] = now.hour() as u8;
-        time_data[7] = now.minute() as u8;
-        time_data[8] = now.second() as u8;
-        time_data[9] = 0x00;
-        time_data[10] = 0x04;
-        time_data[62] = 0xaa;
-        time_data[63] = 0x55;
+        let time_data = build_clock_packet(slot, clock);
 
         Self::send_packet(&guard, &START_PKT);
         Self::send_packet(&guard, &START_TIME_PKT);
@@ -521,48 +605,19 @@ impl Ak820Pro {
             return Err(err);
         }
 
-        self.logger.success("RTC clock synchronized successfully.");
+        self.logger
+            .success("TFT clock updated (keyboard switched to clock screen).");
         Ok(())
     }
 
-    pub fn upload_image_to_lcd(
+    fn flash_processed_media(
         &self,
-        path: &Path,
+        guard: &mut Ak820Inner,
+        processed: &ProcessedTftMedia,
         app_handle: Option<&AppHandle>,
+        success_msg: String,
     ) -> Result<(), String> {
-        let mut guard = self.inner.lock();
-        let target_slot: u8 = 1; // AK820 Pro hardware has 1 custom animation flash slot
-
-        if !path.exists() {
-            let err = format!("File does not exist: {}", path.display());
-            self.logger.error(err.clone());
-            return Err(err);
-        }
-
-        if guard.wired_handle.is_none() {
-            Self::close_unlocked(&mut guard);
-            let _ = Self::open_unlocked(&mut guard, &self.logger);
-        }
-
-        if guard.disp_file.is_none() {
-            let err = if guard.wireless_handle.is_some() && guard.wired_handle.is_none() {
-                "TFT display uploads require a direct USB cable connection (2.4GHz wireless does not support bulk display transfers).".to_string()
-            } else {
-                "TFT display channel (/dev/hidraw usage_page 0xFF68) unavailable. Check USB cable and udev rules.".to_string()
-            };
-            self.logger.error(err.clone());
-            return Err(err);
-        }
-
-        self.logger
-            .info(format!("Processing image/GIF: {}", path.display()));
-        let processed = process_image_or_gif(path)?;
-        self.logger.info(format!(
-            "Prepared {} frame(s) ({} bytes total).",
-            processed.frame_count,
-            processed.payload.len()
-        ));
-
+        let target_slot: u8 = 1;
         let total_chunks = processed.payload.len().div_ceil(IMAGE_CHUNK_SIZE) as u16;
         self.total_chunks.store(total_chunks, Ordering::Relaxed);
         self.current_chunk.store(0, Ordering::Relaxed);
@@ -610,10 +665,10 @@ impl Ak820Pro {
         cmd_image[8] = (total_chunks & 0xFF) as u8;
         cmd_image[9] = ((total_chunks >> 8) & 0xFF) as u8;
 
-        Self::send_packet(&guard, &START_PKT);
-        Self::handshake(&guard);
-        Self::send_packet(&guard, &cmd_image);
-        Self::handshake(&guard);
+        Self::send_packet(guard, &START_PKT);
+        Self::handshake(guard);
+        Self::send_packet(guard, &cmd_image);
+        Self::handshake(guard);
 
         let mut chunk_buf = [0u8; 1 + IMAGE_CHUNK_SIZE];
         chunk_buf[0] = 0x00;
@@ -623,7 +678,7 @@ impl Ak820Pro {
             let len = IMAGE_CHUNK_SIZE.min(processed.payload.len() - offset);
             chunk_buf[1..1 + len].copy_from_slice(&processed.payload[offset..offset + len]);
             if len < IMAGE_CHUNK_SIZE {
-                chunk_buf[1 + len..].fill(0);
+                chunk_buf[1 + len..].fill(0xFF);
             }
 
             let disp_file = guard.disp_file.as_mut().ok_or_else(|| {
@@ -648,7 +703,6 @@ impl Ak820Pro {
                 return Err(err);
             }
 
-            // Flow control ACK poll (300ms timeout) matching hardware protocol
             let mut pfd = libc::pollfd {
                 fd: disp_file.as_raw_fd(),
                 events: libc::POLLIN,
@@ -675,37 +729,14 @@ impl Ak820Pro {
                 false,
                 None,
             );
-
-            if done_chunks % 4 == 0 || done_chunks == total_chunks {
-                self.logger.info(format!(
-                    "TFT chunk {done_chunks}/{total_chunks} transferred ({:.0}%).",
-                    progress * 100.0
-                ));
-            }
         }
 
-        // Commit animation to SPI flash memory
-        Self::send_packet(&guard, &SAVE_PKT);
-        Self::handshake(&guard);
+        Self::send_packet(guard, &SAVE_PKT);
+        Self::handshake(guard);
 
         self.progress_bits.store(1.0f32.to_bits(), Ordering::Relaxed);
         self.uploading.store(false, Ordering::Relaxed);
-        let success_msg =
-            "Image uploaded to TFT screen! Press FN + Del on the keyboard to view it.".to_string();
         *self.upload_detail.lock() = success_msg.clone();
-
-        // Cache into local gallery (~/.config/ak820proLED/gallery/)
-        if let Some(fname) = path.file_name().and_then(|s| s.to_str()) {
-            let dest = if fname.starts_with("slot1_") {
-                gallery_dir().join(fname)
-            } else {
-                gallery_dir().join(format!("slot{target_slot}_{fname}"))
-            };
-            if dest != path {
-                let _ = std::fs::copy(path, dest);
-            }
-        }
-
         self.logger.success(success_msg.clone());
         emit_progress(
             false,
@@ -716,7 +747,96 @@ impl Ak820Pro {
             true,
             None,
         );
+        Ok(())
+    }
+
+    pub fn upload_image_to_lcd(
+        &self,
+        path: &Path,
+        opts: TftUploadOptions,
+        app_handle: Option<&AppHandle>,
+    ) -> Result<(), String> {
+        let mut guard = self.inner.lock();
+
+        if !path.exists() {
+            let err = format!("File does not exist: {}", path.display());
+            self.logger.error(err.clone());
+            return Err(err);
+        }
+
+        if guard.wired_handle.is_none() {
+            Self::close_unlocked(&mut guard);
+            let _ = Self::open_unlocked(&mut guard, &self.logger);
+        }
+
+        if guard.disp_file.is_none() {
+            let err = if guard.wireless_handle.is_some() && guard.wired_handle.is_none() {
+                "TFT display uploads require a direct USB cable connection (2.4GHz wireless does not support bulk display transfers).".to_string()
+            } else {
+                "TFT display channel (/dev/hidraw usage_page 0xFF68) unavailable. Check USB cable and udev rules.".to_string()
+            };
+            self.logger.error(err.clone());
+            return Err(err);
+        }
+
+        self.logger.info(format!(
+            "Processing image/GIF: {} (brightness={}%, speed={}x, rot={}°)",
+            path.display(),
+            opts.brightness_pct,
+            opts.speed_multiplier,
+            opts.rotation_deg
+        ));
+        let processed = process_image_or_gif(path, opts)?;
+        self.logger.info(format!(
+            "Prepared {} frame(s) ({} bytes total).",
+            processed.frame_count,
+            processed.payload.len()
+        ));
+
+        self.flash_processed_media(
+            &mut guard,
+            &processed,
+            app_handle,
+            "Image uploaded to TFT screen! Press FN + Del on the keyboard to view it.".to_string(),
+        )?;
+
+        if let Some(fname) = path.file_name().and_then(|s| s.to_str()) {
+            let dest = if fname.starts_with("slot1_") {
+                gallery_dir().join(fname)
+            } else {
+                gallery_dir().join(format!("slot1_{fname}"))
+            };
+            if dest != path {
+                let _ = fs::copy(path, dest);
+            }
+        }
 
         Ok(())
+    }
+
+    pub fn upload_solid_color_to_lcd(
+        &self,
+        r: u8,
+        g: u8,
+        b: u8,
+        app_handle: Option<&AppHandle>,
+    ) -> Result<(), String> {
+        let mut guard = self.inner.lock();
+        if guard.wired_handle.is_none() {
+            Self::close_unlocked(&mut guard);
+            let _ = Self::open_unlocked(&mut guard, &self.logger);
+        }
+        if guard.disp_file.is_none() {
+            return Err("TFT display channel requires direct USB cable connection.".to_string());
+        }
+        self.logger
+            .info(format!("Flashing solid color ({r},{g},{b}) to TFT screen..."));
+        let processed = build_solid_color_payload(r, g, b);
+        self.flash_processed_media(
+            &mut guard,
+            &processed,
+            app_handle,
+            "TFT custom slot cleared / updated! Press FN + Del to view.".to_string(),
+        )
     }
 }

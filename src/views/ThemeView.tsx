@@ -27,13 +27,8 @@ export const ThemeView: React.FC<ThemeViewProps> = ({
   t,
 }) => {
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-5">
-      <div>
-        <h2 className="text-xl font-bold tracking-tight">{t("theme_title")}</h2>
-        <p className="mt-0.5 text-sm" style={{ color: "var(--text-secondary)" }}>
-          {t("theme_subtitle")}
-        </p>
-      </div>
+    <div className="mx-auto flex max-w-4xl flex-col gap-5">
+      <h2 className="text-xl font-semibold tracking-tight">{t("theme_title")}</h2>
 
       {/* Theme Preset Cards */}
       <section className="surface-card p-5">
@@ -99,21 +94,13 @@ export const ThemeView: React.FC<ThemeViewProps> = ({
                 </div>
 
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-bold" style={{ color: preset.textPrimary }}>
+                  <span className="text-xs font-semibold" style={{ color: preset.textPrimary }}>
                     {preset.name}
                   </span>
                   {active && (
-                    <span
-                      className="flex h-5 w-5 items-center justify-center rounded-full"
-                      style={{ backgroundColor: preset.defaultAccent, color: "#061018" }}
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                    </span>
+                    <Check className="h-3.5 w-3.5" style={{ color: preset.defaultAccent }} />
                   )}
                 </div>
-                <p className="mt-0.5 text-xs" style={{ color: preset.textSecondary }}>
-                  {preset.description}
-                </p>
               </button>
             );
           })}

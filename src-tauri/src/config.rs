@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
 
-use crate::keyboards::defs::{KeyColor, MAX_BRIGHTNESS, MAX_SPEED};
+use crate::keyboards::defs::{Ak820SystemSettings, KeyColor, MAX_BRIGHTNESS, MAX_SPEED};
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct RgbaColor {
@@ -89,6 +89,10 @@ pub struct AppPreferences {
     pub auto_connect: bool,
     #[serde(default = "default_true")]
     pub dongle_keepalive_auto: bool,
+    #[serde(default)]
+    pub show_all_devices: bool,
+    #[serde(default)]
+    pub auto_sync_clock: bool,
 }
 
 fn default_lang() -> String {
@@ -101,6 +105,8 @@ impl Default for AppPreferences {
             language: "en".to_string(),
             auto_connect: true,
             dongle_keepalive_auto: true,
+            show_all_devices: false,
+            auto_sync_clock: false,
         }
     }
 }
@@ -145,6 +151,8 @@ impl Default for UiThemeConfig {
 pub struct AppConfig {
     #[serde(default)]
     pub keyboard: KeyboardConfig,
+    #[serde(default)]
+    pub ak820_system: Ak820SystemSettings,
     #[serde(default)]
     pub app: AppPreferences,
     #[serde(default)]

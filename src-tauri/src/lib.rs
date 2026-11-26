@@ -29,6 +29,7 @@ pub fn run() {
 
     let auto_connect = initial_config.app.auto_connect;
     let auto_keepalive = initial_config.app.dongle_keepalive_auto;
+    let auto_sync_clock = initial_config.app.auto_sync_clock;
     let saved_kb_cfg = initial_config.keyboard.clone();
 
     let state = AppState {
@@ -71,6 +72,9 @@ pub fn run() {
                             Direction::from_u8(saved_kb_cfg.direction),
                             LightSleepTime::from_u8(saved_kb_cfg.sleep_delay),
                         );
+                        if auto_sync_clock {
+                            let _ = kb.sync_clock(1);
+                        }
                     }
                     let _ = mouse.refresh_battery();
                 });
@@ -96,8 +100,11 @@ pub fn run() {
             commands::get_per_key_colors,
             commands::apply_per_key_rgb,
             commands::sync_clock,
+            commands::set_custom_clock,
+            commands::apply_ak820_system_settings,
             commands::get_upload_progress,
             commands::upload_tft_image,
+            commands::clear_tft_screen,
             commands::read_image_preview,
             commands::list_gallery,
             commands::delete_gallery_item,

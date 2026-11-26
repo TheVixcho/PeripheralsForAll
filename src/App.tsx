@@ -16,8 +16,10 @@ import { LogsView } from "./views/LogsView";
 import { THEME_PRESETS } from "./data/ak820proLayout";
 import { createTranslator } from "./i18n/translations";
 import type {
+  Ak820SystemSettings,
   AllDevicesSnapshot,
   AppConfig,
+  CustomClockRequest,
   DeviceStatus,
   DongleDiagnostics,
   GalleryItem,
@@ -29,6 +31,7 @@ import type {
   ScyroxSettings,
   ScyroxStatus,
   TabId,
+  TftUploadOptions,
   UiThemeConfig,
   UploadProgress,
 } from "./types";
@@ -43,10 +46,20 @@ const DEFAULT_CONFIG: AppConfig = {
     speed: 3,
     rainbow: true,
   },
+  ak820_system: {
+    block_win: false,
+    block_alt_f4: false,
+    block_alt_tab: false,
+    fn_toggle: false,
+    sleep_delay: 2,
+    response_level: 2,
+  },
   app: {
     language: "en",
     auto_connect: true,
     dongle_keepalive_auto: true,
+    show_all_devices: false,
+    auto_sync_clock: false,
   },
   ui_theme: {
     preset: "midnight",
@@ -311,12 +324,58 @@ export function App() {
     }
   };
 
-  const handleUploadTft = async (path: string) => {
+  const handleSetCustomClock = async (clock: CustomClockRequest) => {
     try {
-      await invoke("upload_tft_image", { path });
+      await invoke("set_custom_clock", { clock });
+      showToast("success", t("tft_clock_success"));
+    } catch (e) {
+      showToast("error", String(e));
+    }
+  };
+
+  const handleToggleShowAllDevices = (showAll: boolean) => {
+    const next: AppConfig = {
+      ...config,
+      app: { ...config.app, show_all_devices: showAll },
+    };
+    setConfig(next);
+    invoke("save_config", { config: next }).catch(() => {});
+  };
+
+  const handleToggleAutoSyncClock = (enabled: boolean) => {
+    const next: AppConfig = {
+      ...config,
+      app: { ...config.app, auto_sync_clock: enabled },
+    };
+    setConfig(next);
+    invoke("save_config", { config: next }).catch(() => {});
+  };
+
+  const handleApplyAk820SystemSettings = async (settings: Ak820SystemSettings) => {
+    try {
+      await invoke("apply_ak820_system_settings", { settings });
+      setConfig((prev) => ({ ...prev, ak820_system: settings }));
+      showToast("success", t("ak_hw_saved"));
+    } catch (e) {
+      showToast("error", String(e));
+    }
+  };
+
+  const handleUploadTft = async (path: string, options: TftUploadOptions) => {
+    try {
+      await invoke("upload_tft_image", { path, options });
       showToast("success", t("tft_upload_success"));
       const gal = await invoke<GalleryItem[]>("list_gallery");
       setGallery(gal);
+    } catch (e) {
+      showToast("error", String(e));
+    }
+  };
+
+  const handleClearTftScreen = async () => {
+    try {
+      await invoke("clear_tft_screen", { r: 0, g: 0, b: 0 });
+      showToast("success", t("tft_cleared_success"));
     } catch (e) {
       showToast("error", String(e));
     }
@@ -566,6 +625,7 @@ export function App() {
         deviceStatus={deviceStatus}
         scyroxStatus={scyroxStatus}
         keepaliveStatus={keepaliveStatus}
+        showAllDevices={config.app.show_all_devices}
         scanning={scanningAll}
         onScanAll={handleScanAll}
         t={t}
@@ -577,8 +637,10 @@ export function App() {
             deviceStatus={deviceStatus}
             scyroxStatus={scyroxStatus}
             keepaliveStatus={keepaliveStatus}
+            showAllDevices={config.app.show_all_devices}
             scanning={scanningAll}
             busySystemAction={busySystemAction}
+            onToggleShowAll={handleToggleShowAllDevices}
             onScanAll={handleScanAll}
             onOpenTab={setActiveTab}
             onRefreshScyroxBattery={handleRefreshScyroxBattery}
@@ -615,12 +677,18 @@ export function App() {
             gallery={gallery}
             selectedPath={selectedTftPath}
             previewDataUrl={tftPreviewUrl}
+            autoSyncClock={config.app.auto_sync_clock}
+            systemSettings={config.ak820_system}
             onSelectFile={(path, url) => {
               setSelectedTftPath(path);
               setTftPreviewUrl(url);
             }}
             onUpload={handleUploadTft}
+            onClearScreen={handleClearTftScreen}
             onSyncClock={handleSyncClock}
+            onSetCustomClock={handleSetCustomClock}
+            onToggleAutoSyncClock={handleToggleAutoSyncClock}
+            onApplySystemSettings={handleApplyAk820SystemSettings}
             onRefreshGallery={handleRefreshGallery}
             onDeleteGallery={handleDeleteGallery}
             t={t}

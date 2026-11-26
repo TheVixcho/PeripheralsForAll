@@ -101,18 +101,13 @@ export const MacrosView: React.FC<MacrosViewProps> = ({
   };
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight">{t("macros_title")}</h2>
-          <p className="mt-0.5 text-sm" style={{ color: "var(--text-secondary)" }}>
-            {t("macros_subtitle")}
-          </p>
-        </div>
+    <div className="mx-auto flex max-w-4xl flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold tracking-tight">{t("macros_title")}</h2>
 
         <button
           onClick={() => onSaveMacros(list)}
-          className="accent-btn flex items-center gap-2 px-4 py-2 text-xs"
+          className="accent-btn flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
         >
           <Save className="h-3.5 w-3.5" />
           {t("macros_save_all")}

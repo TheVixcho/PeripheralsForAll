@@ -42,14 +42,9 @@ export const LogsView: React.FC<LogsViewProps> = ({
   }, [visible.length, autoScroll]);
 
   return (
-    <div className="mx-auto flex h-full max-w-5xl flex-col gap-4">
+    <div className="mx-auto flex h-full max-w-4xl flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight">{t("logs_title")}</h2>
-          <p className="mt-0.5 text-sm" style={{ color: "var(--text-secondary)" }}>
-            {t("logs_subtitle")}
-          </p>
-        </div>
+        <h2 className="text-xl font-semibold tracking-tight">{t("logs_title")}</h2>
 
         <div className="flex items-center gap-2">
           <button

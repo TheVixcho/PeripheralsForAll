@@ -155,26 +155,12 @@ export const KeyboardVisualizer: React.FC<KeyboardVisualizerProps> = ({
 
   return (
     <div
-      className="relative mx-auto w-full max-w-[820px] select-none rounded-2xl border p-4 shadow-2xl"
+      className="relative mx-auto w-full max-w-[800px] select-none rounded-xl border p-3.5"
       style={{
-        background: "linear-gradient(160deg, #161b26 0%, #0d1119 100%)",
-        borderColor: "rgba(148, 163, 184, 0.2)",
+        backgroundColor: "#111318",
+        borderColor: "var(--border-subtle)",
       }}
     >
-      {/* Top metal accent bar */}
-      <div className="mb-3 flex items-center justify-between px-1">
-        <div className="flex items-center gap-2">
-          <span className="h-1.5 w-8 rounded-full bg-slate-700" />
-          <span className="font-mono text-[10px] tracking-[0.2em] text-slate-400 uppercase">
-            AJAZZ AK820 PRO • 75% TFT
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400/80" />
-          <span className="h-1.5 w-1.5 rounded-full bg-sky-400/80" />
-        </div>
-      </div>
-
       {/* Keycap grid */}
       <div className="relative flex flex-col gap-1.5">
         {AK820_LAYOUT.map((row, rowIdx) => (

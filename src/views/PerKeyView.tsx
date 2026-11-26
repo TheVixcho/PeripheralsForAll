@@ -130,20 +130,15 @@ export const PerKeyView: React.FC<PerKeyViewProps> = ({
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-5">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight">{t("leds_title")}</h2>
-          <p className="mt-0.5 text-sm" style={{ color: "var(--text-secondary)" }}>
-            {t("leds_subtitle")}
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold tracking-tight">{t("leds_title")}</h2>
 
         <button
           onClick={() => onUploadPerKey(keyColors)}
           disabled={applying}
-          className="accent-btn flex items-center gap-2 px-4 py-2.5 text-xs"
+          className="accent-btn flex items-center gap-1.5 px-3.5 py-2 text-xs"
         >
-          <Upload className="h-4 w-4" />
+          <Upload className="h-3.5 w-3.5" />
           {t("btn_apply_individual_leds")}
         </button>
       </div>

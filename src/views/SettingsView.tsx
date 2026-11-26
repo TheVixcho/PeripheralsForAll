@@ -39,10 +39,13 @@ const RELEASES: PatchRelease[] = [
       "Implemented native Rust HID driver for Scyrox V8 / V6 (CompX VID 0x3554: 8K Dongle 0xF5F7, 1K Dongle 0xF5F4, Wired 0xF5F6) with live battery percentage, charging detection, cell voltage (mV), firmware versions, polling rate (125–8000 Hz), DPI stages, and PAW3950 sensor settings.",
       "Upgraded one-click udev installer to universal 99-peripherals-for-all.rules covering both Ajazz (0x0c45) and Scyrox/CompX (0x3554).",
       "Refactored sidebar into a context-aware multi-device navigator with live Scyrox battery badge.",
+      "Home and Sidebar now display only connected peripherals by default, with a toggleable Compatible Peripherals Catalog.",
+      "Upgraded Ajazz AK820 Pro TFT screen tab with manual date/time setter, auto-sync clock on startup, image fit/rotation/brightness/GIF-speed tuning, blank-black slot clear, and 0x17 hardware settings (Win/Alt+F4/Alt+Tab locks, Fn toggle, sleep timer, debounce response).",
     ],
     itemsEs: [
-      "Se añadió una pantalla de Inicio (Home) que muestra todos los dispositivos soportados detectados con estado y batería en vivo.",
+      "Se añadió una pantalla de Inicio (Home) que muestra solo los periféricos conectados por defecto, más un selector para explorar la lista completa de periféricos compatibles.",
       "Driver nativo en Rust para el mouse Scyrox V8 / V6 (CompX VID 0x3554: Dongle 8K 0xF5F7, Dongle 1K 0xF5F4, Cable 0xF5F6) con porcentaje de batería, estado de carga, voltaje (mV), firmware, polling rate (125–8000 Hz), etapas DPI y ajustes del sensor PAW3950.",
+      "Pantalla TFT del AK820 Pro ampliada con cambio manual de fecha/hora, sincronización automática al iniciar, ajuste/rotación/brillo/velocidad de GIF, botón de pantalla negra y controles de hardware 0x17 (bloqueo Win/Alt+F4/Alt+Tab, modo Fn toggle, suspensión y respuesta).",
       "Regla udev universal 99-peripherals-for-all.rules instalable en un clic para Ajazz (0x0c45) y Scyrox/CompX (0x3554).",
       "Barra lateral multidispositivo con insignia de batería en tiempo real del Scyrox V8.",
     ],
@@ -119,6 +122,13 @@ const CREDITS = [
     badge: "Scyrox HID Spec",
   },
   {
+    name: "deddroid / Twyx22 (AK820 Protocol Docs)",
+    roleEn: "Open-source reverse-engineering documentation of AK820 Pro 0x17 hardware settings (key locks, Fn toggle, debounce) and 0x28 clock packets",
+    roleEs: "Documentación open-source del protocolo AK820 Pro para ajustes de hardware 0x17 (bloqueos, Fn toggle, debounce) y reloj 0x28",
+    url: "https://github.com/deddroid/ak820-rs",
+    badge: "AK820 Protocol",
+  },
+  {
     name: "TaxMachine",
     roleEn: "Original creator of ajazz-keyboard-software-linux — Initial AK820 Pro HID protocol reverse engineering and C++ Linux base",
     roleEs: "Creador original de ajazz-keyboard-software-linux — Ingeniería inversa inicial del protocolo HID del AK820 Pro y base original en C++",
@@ -147,18 +157,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight">{t("settings_title")}</h2>
-          <p className="mt-0.5 text-sm" style={{ color: "var(--text-secondary)" }}>
-            {t("settings_subtitle")}
-          </p>
-        </div>
+    <div className="mx-auto flex max-w-4xl flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold tracking-tight">{t("settings_title")}</h2>
 
         <button
           onClick={() => onSaveConfig(config)}
-          className="accent-btn flex items-center gap-2 px-4 py-2 text-xs"
+          className="accent-btn flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
         >
           <Save className="h-3.5 w-3.5" />
           {t("btn_save_settings")}

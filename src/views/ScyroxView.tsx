@@ -126,50 +126,20 @@ export const ScyroxView: React.FC<ScyroxViewProps> = ({
   const maxHz = status?.max_polling_hz ?? 8000;
 
   const batColor =
-    bat == null
-      ? "#64748b"
-      : charging
-        ? "#34d399"
-        : bat <= 20
-          ? "#fb7185"
-          : bat <= 45
-            ? "#fbbf24"
-            : "#34d399";
-
-  // SVG ring geometry
-  const ringRadius = 46;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringOffset =
-    ringCircumference - ((bat ?? 0) / 100) * ringCircumference;
+    bat != null && bat <= 20 ? "#fb7185" : "var(--accent)";
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-5">
+    <div className="mx-auto flex max-w-4xl flex-col gap-5">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-xl font-bold tracking-tight">
-              {status?.model_name || "Scyrox V8"} — {t("scyrox_suite_title")}
-            </h2>
-            <span
-              className="rounded-full px-2.5 py-0.5 font-mono text-[11px]"
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                color: "var(--text-secondary)",
-              }}
-            >
-              0x3554:{status?.pid_hex.replace("0x", "") || "f5f7"}
-            </span>
-          </div>
-          <p className="mt-0.5 text-sm" style={{ color: "var(--text-secondary)" }}>
-            {t("scyrox_subtitle")}
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold tracking-tight">
+          {status?.model_name || "Scyrox V8"}
+        </h2>
 
         <div className="flex items-center gap-2">
           <button
             onClick={onRefreshBattery}
-            className="ghost-btn flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold"
+            className="ghost-btn flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             {t("scyrox_btn_refresh_bat")}
@@ -178,7 +148,7 @@ export const ScyroxView: React.FC<ScyroxViewProps> = ({
           <button
             onClick={onReadSettings}
             disabled={loadingSettings || !online}
-            className="accent-btn flex items-center gap-1.5 px-4 py-2 text-xs"
+            className="accent-btn flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
           >
             <Sliders className={`h-3.5 w-3.5 ${loadingSettings ? "animate-spin" : ""}`} />
             {t("scyrox_btn_read_flash")}
@@ -188,185 +158,98 @@ export const ScyroxView: React.FC<ScyroxViewProps> = ({
 
       {/* udev Permissions Callout if needed */}
       {needsUdev && (
-        <section
-          className="surface-card flex flex-col gap-3 p-5"
-          style={{
-            borderColor: "rgba(251, 191, 36, 0.5)",
-            background:
-              "linear-gradient(135deg, rgba(251, 191, 36, 0.11), var(--bg-card))",
-          }}
-        >
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
-            <div>
-              <h3 className="text-sm font-bold text-amber-300">
-                {t("scyrox_udev_title")}
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                {t("scyrox_udev_desc")}
-              </p>
+        <section className="surface-card flex flex-col gap-3 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-medium text-amber-300">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              {t("scyrox_udev_title")}
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={onInstallUdev}
+                disabled={busySystemAction}
+                className="accent-btn flex items-center gap-1.5 px-3 py-1.5 text-xs"
+              >
+                <Download className="h-3.5 w-3.5" />
+                {t("btn_install_udev")}
+              </button>
+              <button
+                onClick={() => onCopy(SCYROX_UDEV_CMD)}
+                className="ghost-btn flex items-center gap-1.5 px-3 py-1.5 text-xs"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                {t("btn_copy_cmd")}
+              </button>
             </div>
           </div>
           <pre
-            className="surface-elevated overflow-x-auto p-3 font-mono text-[10px]"
-            style={{ color: "var(--text-secondary)" }}
+            className="surface-elevated overflow-x-auto p-2.5 font-mono text-[10px]"
+            style={{ color: "var(--text-muted)" }}
           >
             {SCYROX_UDEV_CMD}
           </pre>
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={onInstallUdev}
-              disabled={busySystemAction}
-              className="accent-btn flex items-center gap-1.5 px-4 py-2 text-xs"
-            >
-              <Download className="h-3.5 w-3.5" />
-              {t("btn_install_udev")}
-            </button>
-            <button
-              onClick={() => onCopy(SCYROX_UDEV_CMD)}
-              className="ghost-btn flex items-center gap-1.5 px-3.5 py-2 text-xs"
-            >
-              <Copy className="h-3.5 w-3.5" />
-              {t("btn_copy_cmd")}
-            </button>
-          </div>
         </section>
       )}
 
       {/* Mouse sleeping callout */}
       {detected && !needsUdev && !online && (
-        <section
-          className="surface-card flex items-center justify-between gap-4 p-4"
-          style={{ borderColor: "rgba(56, 189, 248, 0.4)" }}
-        >
-          <div className="flex items-center gap-3">
-            <Moon className="h-5 w-5 shrink-0 text-sky-400" />
-            <div>
-              <div className="text-sm font-semibold text-sky-300">
-                {t("scyrox_sleeping_title")}
-              </div>
-              <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                {t("scyrox_sleeping_desc")}
-              </p>
-            </div>
+        <section className="surface-card flex items-center justify-between gap-4 px-4 py-3">
+          <div className="flex items-center gap-2.5 text-xs" style={{ color: "var(--text-secondary)" }}>
+            <Moon className="h-4 w-4 shrink-0" style={{ color: "var(--text-muted)" }} />
+            <span>{t("scyrox_sleeping_desc")}</span>
           </div>
           <button
             onClick={() => {
               onRefreshBattery();
               onReadSettings();
             }}
-            className="ghost-btn shrink-0 px-3.5 py-2 text-xs font-semibold"
+            className="ghost-btn shrink-0 px-3 py-1.5 text-xs"
           >
             {t("scyrox_btn_refresh_bat")}
           </button>
         </section>
       )}
 
-      {/* Hero Battery & Hardware Telemetry Card */}
-      <section className="surface-card grid grid-cols-1 gap-6 p-6 md:grid-cols-12">
-        {/* Radial Battery Gauge */}
-        <div className="flex items-center gap-5 md:col-span-5">
-          <div className="relative flex h-28 w-28 shrink-0 items-center justify-center">
-            <svg className="h-28 w-28 -rotate-90" viewBox="0 0 112 112">
-              <circle
-                cx="56"
-                cy="56"
-                r={ringRadius}
-                stroke="rgba(148, 163, 184, 0.16)"
-                strokeWidth="10"
-                fill="none"
-              />
-              <circle
-                cx="56"
-                cy="56"
-                r={ringRadius}
-                stroke={batColor}
-                strokeWidth="10"
-                strokeLinecap="round"
-                fill="none"
-                strokeDasharray={ringCircumference}
-                strokeDashoffset={ringOffset}
-                style={{
-                  transition: "stroke-dashoffset 400ms ease, stroke 300ms ease",
-                  filter: bat != null ? `drop-shadow(0 0 6px ${batColor})` : "none",
-                }}
-              />
-            </svg>
-            <div className="absolute flex flex-col items-center">
+      {/* Clean Minimal Battery & Metadata Card */}
+      <section className="surface-card flex flex-col gap-4 p-5">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex items-baseline gap-3">
+            <span className="font-mono text-4xl font-semibold tracking-tight">
+              {bat !== null && bat !== undefined ? `${bat}%` : "—"}
+            </span>
+            <span className="flex items-center gap-1 text-xs" style={{ color: "var(--text-secondary)" }}>
               {charging ? (
-                <BatteryCharging className="h-4 w-4 text-emerald-400" />
+                <>
+                  <BatteryCharging className="h-3.5 w-3.5 text-emerald-400" />
+                  {t("scyrox_charging")}
+                </>
               ) : (
-                <Battery className="h-4 w-4" style={{ color: batColor }} />
+                <>
+                  <Battery className="h-3.5 w-3.5" />
+                  {online
+                    ? t("scyrox_discharging")
+                    : status?.connection_type_label || t("status_disconnected")}
+                </>
               )}
-              <span className="font-mono text-2xl font-extrabold" style={{ color: batColor }}>
-                {bat !== null && bat !== undefined ? `${bat}%` : "--%"}
-              </span>
-            </div>
+            </span>
           </div>
 
-          <div className="flex flex-col gap-1">
-            <div className="text-sm font-bold">{t("scyrox_battery_label")}</div>
-            <div
-              className="text-xs font-semibold"
-              style={{ color: charging ? "#34d399" : "var(--text-secondary)" }}
-            >
-              {charging
-                ? t("scyrox_charging")
-                : online
-                  ? t("scyrox_discharging")
-                  : status?.connection_type_label || t("status_disconnected")}
-            </div>
-            {mv != null && (
-              <div className="font-mono text-xs" style={{ color: "var(--accent)" }}>
-                {(mv / 1000).toFixed(3)} V ({mv} mV)
-              </div>
-            )}
-            {status?.last_updated && (
-              <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                {t("scyrox_last_poll")}: {status.last_updated}
-              </div>
-            )}
+          <div className="flex flex-wrap items-center gap-4 font-mono text-xs" style={{ color: "var(--text-muted)" }}>
+            {mv != null && <span>{(mv / 1000).toFixed(2)} V</span>}
+            {status?.connection_type_label && <span>{status.connection_type_label}</span>}
+            {status?.mouse_fw && <span>Mouse {status.mouse_fw}</span>}
+            {status?.dongle_fw && <span>Dongle {status.dongle_fw}</span>}
           </div>
         </div>
 
-        {/* Device Hardware Metadata */}
-        <div className="grid grid-cols-2 gap-3 md:col-span-7">
-          <div className="surface-elevated p-3">
-            <div className="text-[10px] font-semibold uppercase" style={{ color: "var(--text-muted)" }}>
-              {t("scyrox_conn_mode")}
-            </div>
-            <div className="mt-1 flex items-center gap-1.5 text-xs font-bold">
-              <Zap className="h-3.5 w-3.5 text-amber-400" />
-              {status?.connection_type_label || t("status_disconnected")}
-            </div>
-          </div>
-
-          <div className="surface-elevated p-3">
-            <div className="text-[10px] font-semibold uppercase" style={{ color: "var(--text-muted)" }}>
-              {t("scyrox_hid_node")}
-            </div>
-            <div className="mt-1 truncate font-mono text-xs font-semibold">
-              {status?.device_path || "—"}
-            </div>
-          </div>
-
-          <div className="surface-elevated p-3">
-            <div className="text-[10px] font-semibold uppercase" style={{ color: "var(--text-muted)" }}>
-              {t("scyrox_mouse_fw")}
-            </div>
-            <div className="mt-1 font-mono text-xs font-bold" style={{ color: "var(--accent)" }}>
-              {status?.mouse_fw || "—"}
-            </div>
-          </div>
-
-          <div className="surface-elevated p-3">
-            <div className="text-[10px] font-semibold uppercase" style={{ color: "var(--text-muted)" }}>
-              {t("scyrox_dongle_fw")}
-            </div>
-            <div className="mt-1 font-mono text-xs font-bold" style={{ color: "var(--accent)" }}>
-              {status?.dongle_fw || (status?.is_wired ? "Wired" : "—")}
-            </div>
-          </div>
+        <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.06]">
+          <div
+            className="h-full rounded-full transition-all duration-300"
+            style={{
+              width: `${bat ?? 0}%`,
+              backgroundColor: batColor,
+            }}
+          />
         </div>
       </section>
 

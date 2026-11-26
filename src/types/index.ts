@@ -19,6 +19,35 @@ export interface AppPreferences {
   language: "en" | "es" | string;
   auto_connect: boolean;
   dongle_keepalive_auto: boolean;
+  show_all_devices: boolean;
+  auto_sync_clock: boolean;
+}
+
+export interface Ak820SystemSettings {
+  block_win: boolean;
+  block_alt_f4: boolean;
+  block_alt_tab: boolean;
+  fn_toggle: boolean;
+  sleep_delay: number;
+  response_level: number;
+}
+
+export interface CustomClockRequest {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+}
+
+export type TftFitMode = "crop" | "contain" | "stretch";
+
+export interface TftUploadOptions {
+  fit_mode: TftFitMode;
+  brightness_pct: number;
+  speed_multiplier: number;
+  rotation_deg: number;
 }
 
 export interface UiThemeConfig {
@@ -30,11 +59,14 @@ export interface UiThemeConfig {
 
 export interface AppConfig {
   keyboard: KeyboardConfig;
+  ak820_system: Ak820SystemSettings;
   app: AppPreferences;
   ui_theme: UiThemeConfig;
 }
 
 export interface DeviceStatus {
+  detected: boolean;
+  needs_udev: boolean;
   connected: boolean;
   wired: boolean;
   wireless: boolean;

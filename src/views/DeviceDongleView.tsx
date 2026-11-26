@@ -64,13 +64,8 @@ export const DeviceDongleView: React.FC<DeviceDongleViewProps> = ({
   const kaState = keepaliveStatus?.state ?? "stopped";
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-5">
-      <div>
-        <h2 className="text-xl font-bold tracking-tight">{t("dev_title")}</h2>
-        <p className="mt-0.5 text-sm" style={{ color: "var(--text-secondary)" }}>
-          {t("dev_subtitle")}
-        </p>
-      </div>
+    <div className="mx-auto flex max-w-4xl flex-col gap-5">
+      <h2 className="text-xl font-semibold tracking-tight">{t("dev_title")}</h2>
 
       {/* Hardware Connection + udev Row */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

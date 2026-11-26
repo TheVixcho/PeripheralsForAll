@@ -15,7 +15,8 @@ use crate::dongle_fix::{
 use crate::image_processor::read_file_as_data_url;
 use crate::keyboards::ak820pro::Ak820Pro;
 use crate::keyboards::defs::{
-    DeviceStatus, Direction, KeyColor, LightSleepTime, LightingMode, UploadProgress,
+    Ak820SystemSettings, CustomClockRequest, DeviceStatus, Direction, KeyColor, LightSleepTime,
+    LightingMode, TftUploadOptions, UploadProgress,
 };
 use crate::logger::{AppLogger, LogEntry};
 use crate::mice::scyrox::{
@@ -183,6 +184,33 @@ pub async fn sync_clock(state: State<'_, AppState>) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub async fn set_custom_clock(
+    state: State<'_, AppState>,
+    clock: CustomClockRequest,
+) -> Result<(), String> {
+    let kb = state.keyboard.clone();
+    tauri::async_runtime::spawn_blocking(move || kb.set_custom_clock(1, &clock))
+        .await
+        .map_err(|e| format!("Task join error: {e}"))?
+}
+
+#[tauri::command]
+pub async fn apply_ak820_system_settings(
+    state: State<'_, AppState>,
+    settings: Ak820SystemSettings,
+) -> Result<(), String> {
+    {
+        let mut cfg = state.config.lock();
+        cfg.ak820_system = settings;
+        let _ = cfg.save();
+    }
+    let kb = state.keyboard.clone();
+    tauri::async_runtime::spawn_blocking(move || kb.apply_system_settings(&settings))
+        .await
+        .map_err(|e| format!("Task join error: {e}"))?
+}
+
+#[tauri::command]
 pub fn get_upload_progress(state: State<'_, AppState>) -> UploadProgress {
     state.keyboard.get_upload_progress()
 }
@@ -192,12 +220,30 @@ pub async fn upload_tft_image(
     app: AppHandle,
     state: State<'_, AppState>,
     path: String,
+    options: Option<TftUploadOptions>,
 ) -> Result<(), String> {
     let kb = state.keyboard.clone();
     let pb = PathBuf::from(path);
-    tauri::async_runtime::spawn_blocking(move || kb.upload_image_to_lcd(&pb, Some(&app)))
+    let opts = options.unwrap_or_default();
+    tauri::async_runtime::spawn_blocking(move || kb.upload_image_to_lcd(&pb, opts, Some(&app)))
         .await
         .map_err(|e| format!("Task join error: {e}"))?
+}
+
+#[tauri::command]
+pub async fn clear_tft_screen(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    r: u8,
+    g: u8,
+    b: u8,
+) -> Result<(), String> {
+    let kb = state.keyboard.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        kb.upload_solid_color_to_lcd(r, g, b, Some(&app))
+    })
+    .await
+    .map_err(|e| format!("Task join error: {e}"))?
 }
 
 #[tauri::command]
