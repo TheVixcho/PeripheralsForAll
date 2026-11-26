@@ -18,9 +18,16 @@ use crate::keyboards::defs::{
     DeviceStatus, Direction, KeyColor, LightSleepTime, LightingMode, UploadProgress,
 };
 use crate::logger::{AppLogger, LogEntry};
+use crate::mice::scyrox::{
+    hz_to_polling_code, mm_to_lod_code, ScyroxMouse, ScyroxSettings, ScyroxStatus,
+    ADDR_ANGLE_SNAP, ADDR_CURRENT_DPI, ADDR_DEBOUNCE, ADDR_DPI_COUNT, ADDR_LOD, ADDR_MOTION_SYNC,
+    ADDR_PERFORMANCE_MODE, ADDR_REPORT_RATE, ADDR_RIPPLE_CONTROL, ADDR_SENSOR_20K,
+    ADDR_SENSOR_MODE, ADDR_SLEEP_TIME,
+};
 
 pub struct AppState {
     pub keyboard: Ak820Pro,
+    pub scyrox: ScyroxMouse,
     pub config: Mutex<AppConfig>,
     pub logger: AppLogger,
     pub keepalive: DongleKeepaliveManager,
@@ -46,6 +53,31 @@ pub struct GalleryItem {
     pub size_bytes: u64,
     pub is_gif: bool,
     pub data_url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AllDevicesSnapshot {
+    pub ak820pro: DeviceStatus,
+    pub scyrox_v8: ScyroxStatus,
+}
+
+#[tauri::command]
+pub async fn scan_all_devices(state: State<'_, AppState>) -> Result<AllDevicesSnapshot, String> {
+    let kb = state.keyboard.clone();
+    let mouse = state.scyrox.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let ak820pro = kb.open_handles();
+        let scyrox_v8 = match mouse.refresh_battery() {
+            Ok(st) => st,
+            Err(_) => mouse.detect_presence(),
+        };
+        AllDevicesSnapshot {
+            ak820pro,
+            scyrox_v8,
+        }
+    })
+    .await
+    .map_err(|e| format!("Scan task error: {e}"))
 }
 
 #[tauri::command]
@@ -308,4 +340,171 @@ pub async fn install_udev_rules(state: State<'_, AppState>) -> Result<String, St
     tauri::async_runtime::spawn_blocking(move || install_udev_permissions(&logger))
         .await
         .map_err(|e| format!("udev install task error: {e}"))?
+}
+
+// ======================= Scyrox V8 Mouse Commands =======================
+
+#[tauri::command]
+pub fn get_scyrox_status(state: State<'_, AppState>) -> ScyroxStatus {
+    let st = state.scyrox.get_status();
+    if st.connected {
+        st
+    } else {
+        state.scyrox.detect_presence()
+    }
+}
+
+#[tauri::command]
+pub async fn refresh_scyrox_battery(state: State<'_, AppState>) -> Result<ScyroxStatus, String> {
+    let mouse = state.scyrox.clone();
+    tauri::async_runtime::spawn_blocking(move || match mouse.refresh_battery() {
+        Ok(st) => Ok(st),
+        Err(_) => Ok(mouse.detect_presence()),
+    })
+    .await
+    .map_err(|e| format!("Scyrox battery task error: {e}"))?
+}
+
+#[tauri::command]
+pub async fn read_scyrox_settings(state: State<'_, AppState>) -> Result<ScyroxSettings, String> {
+    let mouse = state.scyrox.clone();
+    tauri::async_runtime::spawn_blocking(move || mouse.read_settings())
+        .await
+        .map_err(|e| format!("Scyrox settings task error: {e}"))?
+}
+
+#[tauri::command]
+pub async fn set_scyrox_polling_rate(state: State<'_, AppState>, hz: u16) -> Result<(), String> {
+    let code = hz_to_polling_code(hz).ok_or_else(|| format!("Unsupported polling rate: {hz} Hz"))?;
+    let mouse = state.scyrox.clone();
+    let logger = state.logger.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        mouse.write_single_setting(ADDR_REPORT_RATE, code)?;
+        logger.success(format!("Scyrox polling rate set to {hz} Hz"));
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("Scyrox write task error: {e}"))?
+}
+
+#[tauri::command]
+pub async fn set_scyrox_active_dpi(state: State<'_, AppState>, index: u8) -> Result<(), String> {
+    let mouse = state.scyrox.clone();
+    let logger = state.logger.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let clamped = index.min(7);
+        mouse.write_single_setting(ADDR_CURRENT_DPI, clamped)?;
+        logger.success(format!("Scyrox active DPI stage set to #{}", clamped + 1));
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("Scyrox write task error: {e}"))?
+}
+
+#[tauri::command]
+pub async fn set_scyrox_dpi_count(state: State<'_, AppState>, count: u8) -> Result<(), String> {
+    let mouse = state.scyrox.clone();
+    let logger = state.logger.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let clamped = count.clamp(1, 8);
+        mouse.write_single_setting(ADDR_DPI_COUNT, clamped)?;
+        logger.success(format!("Scyrox DPI stage count set to {clamped}"));
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("Scyrox write task error: {e}"))?
+}
+
+#[tauri::command]
+pub async fn set_scyrox_dpi_stage(
+    state: State<'_, AppState>,
+    stage_index: u8,
+    dpi: u16,
+    color: [u8; 3],
+) -> Result<(), String> {
+    let mouse = state.scyrox.clone();
+    tauri::async_runtime::spawn_blocking(move || mouse.write_dpi_stage(stage_index, dpi, color))
+        .await
+        .map_err(|e| format!("Scyrox write task error: {e}"))?
+}
+
+#[tauri::command]
+pub async fn set_scyrox_sensor_option(
+    state: State<'_, AppState>,
+    key: String,
+    value: f32,
+) -> Result<(), String> {
+    let mouse = state.scyrox.clone();
+    let logger = state.logger.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let (addr, raw, label) = match key.as_str() {
+            "lod" => (ADDR_LOD, mm_to_lod_code(value), format!("LOD -> {value} mm")),
+            "debounce" => {
+                let ms = (value.round() as i32).clamp(0, 30) as u8;
+                (ADDR_DEBOUNCE, ms, format!("Debounce -> {ms} ms"))
+            }
+            "motion_sync" => (
+                ADDR_MOTION_SYNC,
+                u8::from(value > 0.5),
+                format!("Motion Sync -> {}", value > 0.5),
+            ),
+            "angle_snap" => (
+                ADDR_ANGLE_SNAP,
+                u8::from(value > 0.5),
+                format!("Angle Snapping -> {}", value > 0.5),
+            ),
+            "ripple_control" => (
+                ADDR_RIPPLE_CONTROL,
+                u8::from(value > 0.5),
+                format!("Ripple Control -> {}", value > 0.5),
+            ),
+            "sensor_20k" => (
+                ADDR_SENSOR_20K,
+                u8::from(value > 0.5),
+                format!("20K Sensor Mode -> {}", value > 0.5),
+            ),
+            "performance_mode" => (
+                ADDR_PERFORMANCE_MODE,
+                u8::from(value > 0.5),
+                format!("Performance Mode -> {}", value > 0.5),
+            ),
+            "sensor_mode_hp" => (
+                ADDR_SENSOR_MODE,
+                u8::from(value > 0.5),
+                format!("Sensor Mode -> {}", if value > 0.5 { "HP" } else { "LP" }),
+            ),
+            "sleep_time" => {
+                let code = match value as u8 {
+                    1 | 3 | 6 | 30 | 60 | 180 => value as u8,
+                    _ => 6,
+                };
+                (ADDR_SLEEP_TIME, code, format!("Sleep Time code -> {code}"))
+            }
+            other => return Err(format!("Unknown Scyrox sensor option: {other}")),
+        };
+        mouse.write_single_setting(addr, raw)?;
+        logger.success(format!("Scyrox {label}"));
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("Scyrox sensor task error: {e}"))?
+}
+
+#[tauri::command]
+pub async fn set_scyrox_profile(state: State<'_, AppState>, profile: u8) -> Result<(), String> {
+    let mouse = state.scyrox.clone();
+    tauri::async_runtime::spawn_blocking(move || mouse.set_profile(profile))
+        .await
+        .map_err(|e| format!("Scyrox profile task error: {e}"))?
+}
+
+#[tauri::command]
+pub async fn set_scyrox_long_range(
+    state: State<'_, AppState>,
+    enabled: bool,
+) -> Result<(), String> {
+    let mouse = state.scyrox.clone();
+    tauri::async_runtime::spawn_blocking(move || mouse.set_long_range(enabled))
+        .await
+        .map_err(|e| format!("Scyrox long-range task error: {e}"))?
 }

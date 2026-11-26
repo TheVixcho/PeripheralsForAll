@@ -1,6 +1,6 @@
 [package]
 name = "peripherals-for-all"
-version = "0.1.0"
+version = "0.2.0"
 description = "Modern Rust + Tauri Linux peripheral suite for Ajazz AK820 Pro with integrated 2.4GHz dongle keepalive fix"
 authors = ["Vixcho", "TaxMachine (original C++ base)", "Luke / druby-luke (AK820 2.4G dongle Linux fix)"]
 license = "MIT"

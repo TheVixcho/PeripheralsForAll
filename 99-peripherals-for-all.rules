@@ -1,0 +1,9 @@
+# PeripheralsForAll universal Linux udev rules
+# - Ajazz AK820 Pro (SONiX 0x0c45: Wired 0x8009/0x800a & 2.4G Dongle 0xfdfd)
+# - Scyrox V8 / V6 (CompX 0x3554: Wired 0xf5f6 & Wireless Dongles 0xf5f7/0xf5f4)
+
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0c45", MODE="0666", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0c45", MODE="0666", TAG+="uaccess"
+
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3554", MODE="0666", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="3554", MODE="0666", TAG+="uaccess"

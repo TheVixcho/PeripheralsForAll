@@ -4,6 +4,7 @@ mod dongle_fix;
 mod image_processor;
 mod keyboards;
 mod logger;
+mod mice;
 
 use parking_lot::Mutex;
 use tauri::Manager;
@@ -14,14 +15,16 @@ use dongle_fix::DongleKeepaliveManager;
 use keyboards::ak820pro::Ak820Pro;
 use keyboards::defs::{Direction, LightSleepTime, LightingMode};
 use logger::AppLogger;
+use mice::scyrox::ScyroxMouse;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let logger = AppLogger::new();
-    logger.info("Starting PeripheralsForAll v0.1.0 (Rust + Tauri v2)...");
+    logger.info("Starting PeripheralsForAll v0.2.0 (Rust + Tauri v2)...");
 
     let initial_config = AppConfig::load();
     let keyboard = Ak820Pro::new(logger.clone());
+    let scyrox = ScyroxMouse::new(logger.clone());
     let keepalive = DongleKeepaliveManager::new(logger.clone());
 
     let auto_connect = initial_config.app.auto_connect;
@@ -30,6 +33,7 @@ pub fn run() {
 
     let state = AppState {
         keyboard: keyboard.clone(),
+        scyrox: scyrox.clone(),
         config: Mutex::new(initial_config),
         logger: logger.clone(),
         keepalive: keepalive.clone(),
@@ -50,11 +54,12 @@ pub fn run() {
 
             if auto_connect {
                 let kb = keyboard.clone();
+                let mouse = scyrox.clone();
                 let log = logger.clone();
                 tauri::async_runtime::spawn_blocking(move || {
                     let status = kb.open_handles();
                     if status.connected {
-                        log.info("Auto-connect active: syncing saved lighting profile...");
+                        log.info("Auto-connect active: syncing saved AK820 Pro lighting profile...");
                         let _ = kb.apply_lighting(
                             LightingMode::from_u8(saved_kb_cfg.mode),
                             saved_kb_cfg.keyboard_rgb.r,
@@ -67,6 +72,7 @@ pub fn run() {
                             LightSleepTime::from_u8(saved_kb_cfg.sleep_delay),
                         );
                     }
+                    let _ = mouse.refresh_battery();
                 });
             }
 
@@ -80,6 +86,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            commands::scan_all_devices,
             commands::get_config,
             commands::save_config,
             commands::get_config_path,
@@ -105,6 +112,16 @@ pub fn run() {
             commands::install_dongle_system_fix,
             commands::uninstall_dongle_system_fix,
             commands::install_udev_rules,
+            commands::get_scyrox_status,
+            commands::refresh_scyrox_battery,
+            commands::read_scyrox_settings,
+            commands::set_scyrox_polling_rate,
+            commands::set_scyrox_active_dpi,
+            commands::set_scyrox_dpi_count,
+            commands::set_scyrox_dpi_stage,
+            commands::set_scyrox_sensor_option,
+            commands::set_scyrox_profile,
+            commands::set_scyrox_long_range,
         ])
         .run(tauri::generate_context!())
         .expect("error while running PeripheralsForAll");

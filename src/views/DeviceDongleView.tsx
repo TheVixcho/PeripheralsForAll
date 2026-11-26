@@ -38,7 +38,7 @@ interface DeviceDongleViewProps {
 }
 
 const UDEV_CMD =
-  `printf 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0c45", MODE="0666", TAG+="uaccess"\\nSUBSYSTEM=="usb", ATTRS{idVendor}=="0c45", MODE="0666", TAG+="uaccess"\\n' | sudo tee /etc/udev/rules.d/99-ajazz-ak820pro.rules && sudo udevadm control --reload-rules && sudo udevadm trigger`;
+  `printf 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0c45", MODE="0666", TAG+="uaccess"\\nSUBSYSTEM=="usb", ATTRS{idVendor}=="0c45", MODE="0666", TAG+="uaccess"\\nSUBSYSTEM=="hidraw", ATTRS{idVendor}=="3554", MODE="0666", TAG+="uaccess"\\nSUBSYSTEM=="usb", ATTRS{idVendor}=="3554", MODE="0666", TAG+="uaccess"\\n' | sudo tee /etc/udev/rules.d/99-peripherals-for-all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger`;
 
 const KERNEL_QUIRK_FEDORA = `sudo grubby --update-kernel=ALL --args="usbhid.quirks=0x0c45:0xfdfd:0x00000400"`;
 const KERNEL_QUIRK_ATOMIC = `rpm-ostree kargs --append=usbhid.quirks=0x0c45:0xfdfd:0x00000400`;

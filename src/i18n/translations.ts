@@ -2,6 +2,9 @@ export type Lang = "en" | "es";
 
 const dict: Record<string, { en: string; es: string }> = {
   // Navigation
+  nav_home: { en: "Home", es: "Inicio" },
+  sidebar_devices: { en: "My Devices", es: "Mis Dispositivos" },
+  sidebar_system: { en: "Application", es: "Aplicación" },
   nav_lighting: { en: "Lighting", es: "Iluminación" },
   nav_perkey: { en: "Per-Key RGB", es: "LEDs Individuales" },
   nav_tft: { en: "TFT Screen", es: "Pantalla TFT" },
@@ -10,6 +13,98 @@ const dict: Record<string, { en: string; es: string }> = {
   nav_theme: { en: "Appearance", es: "Apariencia" },
   nav_settings: { en: "Settings & Credits", es: "Ajustes y Créditos" },
   nav_logs: { en: "Event Logs", es: "Registros" },
+
+  // Home Device Hub
+  home_title: { en: "Device Hub", es: "Centro de Dispositivos" },
+  home_subtitle: {
+    en: "Detected peripherals powered by native Linux Rust drivers in PeripheralsForAll.",
+    es: "Periféricos detectados con drivers nativos de Linux en Rust dentro de PeripheralsForAll.",
+  },
+  home_detected_badge: { en: "detected", es: "detectados" },
+  home_rescan: { en: "Rescan All Devices", es: "Reescanear Dispositivos" },
+  home_section_devices: { en: "Supported Devices", es: "Dispositivos Soportados" },
+  home_open_device: { en: "Open Controls", es: "Abrir Controles" },
+  home_udev_banner_title: {
+    en: "Linux HID Permissions Needed for Full Access",
+    es: "Permisos HID de Linux Requeridos",
+  },
+  home_udev_banner_desc: {
+    en: "One or more detected devices (such as your Scyrox V8 or 2.4GHz dongle) are currently restricted to root. Install the universal udev rule once to unlock battery reading and wireless controls.",
+    es: "Uno o más dispositivos detectados (como tu Scyrox V8 o el dongle 2.4GHz) están restringidos a root. Instala la regla udev universal una sola vez para leer batería y controles sin sudo.",
+  },
+  home_modular_title: {
+    en: "Modular Rust Driver Architecture",
+    es: "Arquitectura Modular de Drivers en Rust",
+  },
+  home_modular_desc: {
+    en: "Built for multi-brand Linux peripherals — Ajazz AK820 Pro (SONiX 0x0c45) and Scyrox V8/V6 (CompX 0x3554) live side by side.",
+    es: "Diseñado para periféricos multimarca en Linux — Ajazz AK820 Pro (SONiX 0x0c45) y Scyrox V8/V6 (CompX 0x3554) conviven en la misma suite.",
+  },
+
+  // Scyrox V8 Mouse
+  scyrox_suite_title: { en: "Mouse Driver", es: "Driver de Mouse" },
+  scyrox_subtitle: {
+    en: "Live battery percentage, cell voltage, 8K polling rate, DPI stages, and PAW3950 sensor tuning on Linux.",
+    es: "Nivel de batería en vivo, voltaje de celda, polling rate 8K, etapas DPI y sensor PAW3950 en Linux.",
+  },
+  scyrox_battery_label: { en: "Battery Level", es: "Nivel de Batería" },
+  scyrox_charging: { en: "Charging via USB", es: "Cargando por USB" },
+  scyrox_discharging: { en: "On Battery (Wireless)", es: "Con Batería (Inalámbrico)" },
+  scyrox_last_poll: { en: "Updated", es: "Actualizado" },
+  scyrox_conn_mode: { en: "Connection Mode", es: "Modo de Conexión" },
+  scyrox_hid_node: { en: "HID Control Node", es: "Nodo HID de Control" },
+  scyrox_mouse_fw: { en: "Mouse Firmware", es: "Firmware Mouse" },
+  scyrox_dongle_fw: { en: "Dongle Firmware", es: "Firmware Dongle" },
+  scyrox_btn_refresh_bat: { en: "Refresh Battery", es: "Actualizar Batería" },
+  scyrox_btn_read_flash: { en: "Read From Mouse", es: "Leer del Mouse" },
+  scyrox_refresh_short: { en: "Refresh", es: "Actualizar" },
+  scyrox_needs_udev_short: { en: "Needs udev", es: "Falta udev" },
+  scyrox_sleeping_short: { en: "Sleeping", es: "En Reposo" },
+  scyrox_home_perm_hint: {
+    en: "Install udev rule to read battery",
+    es: "Instala la regla udev para ver la batería",
+  },
+  scyrox_wake_hint: {
+    en: "Move mouse to wake from sleep",
+    es: "Mueve el mouse para despertarlo",
+  },
+  scyrox_not_connected: {
+    en: "Plug in 8K dongle or USB cable",
+    es: "Conecta el dongle 8K o el cable USB",
+  },
+  scyrox_udev_title: {
+    en: "Scyrox V8 Detected — Grant HID Access to Read Battery",
+    es: "Scyrox V8 Detectado — Otorga Permisos HID para Leer la Batería",
+  },
+  scyrox_udev_desc: {
+    en: "Your SCYROX 8K Dongle (3554:f5f7) was found, but /dev/hidraw* is owned by root. Click below to install universal udev rules (VID 0x0c45 & 0x3554) and unlock battery + settings immediately.",
+    es: "Tu SCYROX 8K Dongle (3554:f5f7) fue detectado, pero /dev/hidraw* pertenece a root. Haz clic abajo para instalar las reglas udev universales (VID 0x0c45 y 0x3554) y desbloquear la batería y ajustes al instante.",
+  },
+  scyrox_sleeping_title: {
+    en: "Dongle Connected — Mouse Appears Asleep",
+    es: "Dongle Conectado — El Mouse Está en Reposo",
+  },
+  scyrox_sleeping_desc: {
+    en: "Move or click your Scyrox V8 to wake its wireless link, then press Refresh Battery.",
+    es: "Mueve o haz clic en tu Scyrox V8 para despertar el enlace inalámbrico y pulsa Actualizar Batería.",
+  },
+  scyrox_profile: { en: "Onboard Profile", es: "Perfil en Memoria" },
+  scyrox_polling_rate: { en: "Polling Rate", es: "Tasa de Sondeo (Polling)" },
+  scyrox_dpi_title: { en: "DPI Stages (50 – 26,000)", es: "Etapas DPI (50 – 26,000)" },
+  scyrox_dpi_stages_count: { en: "Active Stages", es: "Etapas Activas" },
+  scyrox_edit_stage: { en: "Edit Stage", es: "Editar Etapa" },
+  scyrox_apply_dpi: { en: "Apply Stage", es: "Aplicar Etapa" },
+  scyrox_sensor_title: { en: "PAW3950 Sensor & Power", es: "Sensor PAW3950 y Energía" },
+  scyrox_debounce: { en: "Debounce Time", es: "Tiempo Debounce" },
+  scyrox_sleep_timeout: { en: "Sleep Timeout", es: "Tiempo de Reposo" },
+  scyrox_flash_loaded: {
+    en: "Loaded settings from Scyrox flash memory!",
+    es: "¡Ajustes leídos desde la memoria del Scyrox!",
+  },
+  scyrox_setting_saved: {
+    en: "Applied to Scyrox mouse!",
+    es: "¡Aplicado al mouse Scyrox!",
+  },
 
   // Sidebar / Status
   status_connected: { en: "Connected", es: "Conectado" },

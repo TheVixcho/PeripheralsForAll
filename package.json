@@ -1,7 +1,7 @@
 {
   "name": "peripherals-for-all",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Modern Rust + Tauri Linux peripheral suite for Ajazz AK820 Pro with integrated 2.4GHz dongle keepalive fix",
   "scripts": {

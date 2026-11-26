@@ -49,6 +49,56 @@ export interface DeviceStatus {
   product_name: string;
 }
 
+export interface ScyroxStatus {
+  detected: boolean;
+  connected: boolean;
+  mouse_online: boolean;
+  needs_udev: boolean;
+  is_wired: boolean;
+  pid: number;
+  pid_hex: string;
+  device_path: string | null;
+  model_name: string;
+  product_string: string;
+  connection_type_label: string;
+  max_polling_hz: number;
+  mouse_fw: string | null;
+  dongle_fw: string | null;
+  battery_percent: number | null;
+  charging: boolean;
+  voltage_mv: number | null;
+  last_updated: string | null;
+  last_error: string;
+}
+
+export interface ScyroxDpiStage {
+  value: number;
+  color: [number, number, number];
+}
+
+export interface ScyroxSettings {
+  profile_index: number;
+  polling_rate_hz: number;
+  dpi_count: number;
+  current_dpi_index: number;
+  dpi_stages: ScyroxDpiStage[];
+  lod_mm: number;
+  debounce_ms: number;
+  motion_sync: boolean;
+  angle_snap: boolean;
+  ripple_control: boolean;
+  sensor_20k: boolean;
+  performance_mode: boolean;
+  sensor_mode_hp: boolean;
+  sleep_time_code: number;
+  long_range_mode: boolean | null;
+}
+
+export interface AllDevicesSnapshot {
+  ak820pro: DeviceStatus;
+  scyrox_v8: ScyroxStatus;
+}
+
 export interface KeyColor {
   key_index: number;
   r: number;
@@ -142,11 +192,13 @@ export interface DongleDiagnostics {
 }
 
 export type TabId =
+  | "home"
   | "lighting"
   | "perkey"
   | "tft"
   | "macros"
   | "device"
+  | "scyrox"
   | "theme"
   | "settings"
   | "logs";

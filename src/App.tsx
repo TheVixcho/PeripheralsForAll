@@ -3,17 +3,20 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Sidebar } from "./components/Sidebar";
 import { Toast, type ToastMessage } from "./components/Toast";
+import { HomeView } from "./views/HomeView";
 import { LightingView } from "./views/LightingView";
 import { PerKeyView } from "./views/PerKeyView";
 import { TftScreenView } from "./views/TftScreenView";
 import { MacrosView } from "./views/MacrosView";
 import { DeviceDongleView } from "./views/DeviceDongleView";
+import { ScyroxView } from "./views/ScyroxView";
 import { ThemeView } from "./views/ThemeView";
 import { SettingsView } from "./views/SettingsView";
 import { LogsView } from "./views/LogsView";
 import { THEME_PRESETS } from "./data/ak820proLayout";
 import { createTranslator } from "./i18n/translations";
 import type {
+  AllDevicesSnapshot,
   AppConfig,
   DeviceStatus,
   DongleDiagnostics,
@@ -23,6 +26,8 @@ import type {
   KeyboardConfig,
   LogEntry,
   MacroItem,
+  ScyroxSettings,
+  ScyroxStatus,
   TabId,
   UiThemeConfig,
   UploadProgress,
@@ -52,10 +57,13 @@ const DEFAULT_CONFIG: AppConfig = {
 };
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<TabId>("lighting");
+  const [activeTab, setActiveTab] = useState<TabId>("home");
   const [config, setConfig] = useState<AppConfig>(DEFAULT_CONFIG);
   const [configPath, setConfigPath] = useState("~/.config/ak820proLED/config.json");
   const [deviceStatus, setDeviceStatus] = useState<DeviceStatus | null>(null);
+  const [scyroxStatus, setScyroxStatus] = useState<ScyroxStatus | null>(null);
+  const [scyroxSettings, setScyroxSettings] = useState<ScyroxSettings | null>(null);
+  const [loadingScyroxSettings, setLoadingScyroxSettings] = useState(false);
   const [keepaliveStatus, setKeepaliveStatus] = useState<KeepaliveStatus | null>(null);
   const [diagnostics, setDiagnostics] = useState<DongleDiagnostics | null>(null);
   const [keyColors, setKeyColors] = useState<KeyColor[]>(() =>
@@ -68,6 +76,7 @@ export function App() {
   const [tftPreviewUrl, setTftPreviewUrl] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   const [reconnecting, setReconnecting] = useState(false);
+  const [scanningAll, setScanningAll] = useState(false);
   const [applying, setApplying] = useState(false);
   const [busySystemAction, setBusySystemAction] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -102,16 +111,50 @@ export function App() {
     root.style.setProperty("--radius", `${config.ui_theme.border_radius}px`);
   }, [config.ui_theme]);
 
+  const handleRefreshScyroxBattery = useCallback(async () => {
+    try {
+      const st = await invoke<ScyroxStatus>("refresh_scyrox_battery");
+      setScyroxStatus(st);
+    } catch {
+      // handled silently on background poll
+    }
+  }, []);
+
+  const handleReadScyroxSettings = useCallback(
+    async (silent = false) => {
+      setLoadingScyroxSettings(true);
+      try {
+        const st = await invoke<ScyroxStatus>("refresh_scyrox_battery");
+        setScyroxStatus(st);
+        if (st.mouse_online) {
+          const settings = await invoke<ScyroxSettings>("read_scyrox_settings");
+          setScyroxSettings(settings);
+          if (!silent) {
+            showToast("success", t("scyrox_flash_loaded"));
+          }
+        }
+      } catch (e) {
+        if (!silent) {
+          showToast("error", String(e));
+        }
+      } finally {
+        setLoadingScyroxSettings(false);
+      }
+    },
+    [showToast, t]
+  );
+
   // Initial state hydration & real-time Tauri event listeners
   useEffect(() => {
     let active = true;
     const bootstrap = async () => {
       try {
-        const [cfg, cfgPath, dev, ka, perKey, macs, gal, initialLogs, diag] =
+        const [cfg, cfgPath, dev, mouse, ka, perKey, macs, gal, initialLogs, diag] =
           await Promise.all([
             invoke<AppConfig>("get_config"),
             invoke<string>("get_config_path"),
             invoke<DeviceStatus>("get_device_status"),
+            invoke<ScyroxStatus>("get_scyrox_status"),
             invoke<KeepaliveStatus>("get_dongle_keepalive_status"),
             invoke<KeyColor[]>("get_per_key_colors"),
             invoke<MacroItem[]>("get_macros"),
@@ -123,7 +166,7 @@ export function App() {
         setConfig(cfg);
         setConfigPath(cfgPath);
         setDeviceStatus(dev);
-        setKeepaliveStatus(ka);
+        setScyroxStatus(mouse);
         setKeyColors(perKey);
         setMacros(macs);
         setGallery(gal);
@@ -155,17 +198,54 @@ export function App() {
       }
     }).then((u) => unsubs.push(u));
 
-    // Refresh device status briefly after auto-connect finishes
+    // Refresh device statuses shortly after auto-connect completes
     const timer = setTimeout(() => {
       invoke<DeviceStatus>("get_device_status").then(setDeviceStatus).catch(() => {});
+      invoke<ScyroxStatus>("refresh_scyrox_battery").then(setScyroxStatus).catch(() => {});
     }, 1500);
+
+    // Keep Scyrox battery fresh globally every 30s so Home & Sidebar stay live
+    const batInterval = setInterval(() => {
+      invoke<ScyroxStatus>("refresh_scyrox_battery").then(setScyroxStatus).catch(() => {});
+    }, 30000);
 
     return () => {
       active = false;
       clearTimeout(timer);
+      clearInterval(batInterval);
       unsubs.forEach((u) => u());
     };
   }, []);
+
+  // Automatically read Scyrox settings the first time the user enters the Scyrox tab
+  useEffect(() => {
+    if (activeTab === "scyrox" && !scyroxSettings && scyroxStatus?.detected && !scyroxStatus?.needs_udev) {
+      handleReadScyroxSettings(true);
+    }
+  }, [activeTab, scyroxSettings, scyroxStatus?.detected, scyroxStatus?.needs_udev, handleReadScyroxSettings]);
+
+  const handleScanAll = async () => {
+    setScanningAll(true);
+    try {
+      const snap = await invoke<AllDevicesSnapshot>("scan_all_devices");
+      setDeviceStatus(snap.ak820pro);
+      setScyroxStatus(snap.scyrox_v8);
+      const diag = await invoke<DongleDiagnostics>("run_dongle_diagnostics");
+      setDiagnostics(diag);
+      showToast(
+        "info",
+        `AK820 Pro: ${snap.ak820pro.connection_summary} | ${snap.scyrox_v8.model_name}: ${
+          snap.scyrox_v8.battery_percent != null
+            ? `${snap.scyrox_v8.battery_percent}%`
+            : snap.scyrox_v8.connection_type_label
+        }`
+      );
+    } catch (e) {
+      showToast("error", String(e));
+    } finally {
+      setScanningAll(false);
+    }
+  };
 
   const handleReconnect = async () => {
     setReconnecting(true);
@@ -325,12 +405,116 @@ export function App() {
     try {
       const msg = await invoke<string>("install_udev_rules");
       showToast("success", msg);
-      await handleRefreshDiagnostics();
-      await handleReconnect();
+      await handleScanAll();
     } catch (e) {
       showToast("error", String(e));
     } finally {
       setBusySystemAction(false);
+    }
+  };
+
+  // Scyrox mouse writers
+  const handleScyroxPollingRate = async (hz: number) => {
+    try {
+      await invoke("set_scyrox_polling_rate", { hz });
+      setScyroxSettings((prev) => (prev ? { ...prev, polling_rate_hz: hz } : prev));
+      showToast("success", `${t("scyrox_setting_saved")} (${hz} Hz)`);
+    } catch (e) {
+      showToast("error", String(e));
+    }
+  };
+
+  const handleScyroxActiveDpi = async (index: number) => {
+    try {
+      await invoke("set_scyrox_active_dpi", { index });
+      setScyroxSettings((prev) => (prev ? { ...prev, current_dpi_index: index } : prev));
+      showToast("success", `${t("scyrox_setting_saved")} (DPI #${index + 1})`);
+    } catch (e) {
+      showToast("error", String(e));
+    }
+  };
+
+  const handleScyroxDpiCount = async (count: number) => {
+    try {
+      await invoke("set_scyrox_dpi_count", { count });
+      setScyroxSettings((prev) => (prev ? { ...prev, dpi_count: count } : prev));
+      showToast("success", t("scyrox_setting_saved"));
+    } catch (e) {
+      showToast("error", String(e));
+    }
+  };
+
+  const handleScyroxDpiStage = async (
+    stageIndex: number,
+    dpi: number,
+    color: [number, number, number]
+  ) => {
+    try {
+      await invoke("set_scyrox_dpi_stage", { stageIndex, dpi, color });
+      setScyroxSettings((prev) => {
+        if (!prev) return prev;
+        const stages = prev.dpi_stages.map((s, idx) =>
+          idx === stageIndex ? { value: dpi, color } : s
+        );
+        return { ...prev, dpi_stages: stages };
+      });
+      showToast("success", `${t("scyrox_setting_saved")} (${dpi} DPI)`);
+    } catch (e) {
+      showToast("error", String(e));
+    }
+  };
+
+  const handleScyroxSensorOption = async (key: string, value: number) => {
+    try {
+      await invoke("set_scyrox_sensor_option", { key, value });
+      setScyroxSettings((prev) => {
+        if (!prev) return prev;
+        switch (key) {
+          case "lod":
+            return { ...prev, lod_mm: value };
+          case "debounce":
+            return { ...prev, debounce_ms: Math.round(value) };
+          case "motion_sync":
+            return { ...prev, motion_sync: value > 0.5 };
+          case "angle_snap":
+            return { ...prev, angle_snap: value > 0.5 };
+          case "ripple_control":
+            return { ...prev, ripple_control: value > 0.5 };
+          case "sensor_20k":
+            return { ...prev, sensor_20k: value > 0.5 };
+          case "performance_mode":
+            return { ...prev, performance_mode: value > 0.5 };
+          case "sensor_mode_hp":
+            return { ...prev, sensor_mode_hp: value > 0.5 };
+          case "sleep_time":
+            return { ...prev, sleep_time_code: Math.round(value) };
+          default:
+            return prev;
+        }
+      });
+      showToast("success", t("scyrox_setting_saved"));
+    } catch (e) {
+      showToast("error", String(e));
+    }
+  };
+
+  const handleScyroxProfile = async (profile: number) => {
+    try {
+      await invoke("set_scyrox_profile", { profile });
+      await handleReadScyroxSettings(true);
+      showToast("success", `${t("scyrox_setting_saved")} (P${profile + 1})`);
+    } catch (e) {
+      showToast("error", String(e));
+    }
+  };
+
+  const handleScyroxLongRange = async (enabled: boolean) => {
+    try {
+      await invoke("set_scyrox_long_range", { enabled });
+      setScyroxSettings((prev) => (prev ? { ...prev, long_range_mode: enabled } : prev));
+      showToast("success", t("scyrox_setting_saved"));
+    } catch (e) {
+      showToast("error", String(e));
     }
   };
 
@@ -372,18 +556,37 @@ export function App() {
   const padClass = config.ui_theme.density === "compact" ? "p-4" : "p-6";
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden" style={{ backgroundColor: "var(--bg-base)" }}>
+    <div
+      className="flex h-screen w-screen overflow-hidden"
+      style={{ backgroundColor: "var(--bg-base)" }}
+    >
       <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         deviceStatus={deviceStatus}
+        scyroxStatus={scyroxStatus}
         keepaliveStatus={keepaliveStatus}
-        reconnecting={reconnecting}
-        onReconnect={handleReconnect}
+        scanning={scanningAll}
+        onScanAll={handleScanAll}
         t={t}
       />
 
       <main className={`flex-1 overflow-y-auto ${padClass}`}>
+        {activeTab === "home" && (
+          <HomeView
+            deviceStatus={deviceStatus}
+            scyroxStatus={scyroxStatus}
+            keepaliveStatus={keepaliveStatus}
+            scanning={scanningAll}
+            busySystemAction={busySystemAction}
+            onScanAll={handleScanAll}
+            onOpenTab={setActiveTab}
+            onRefreshScyroxBattery={handleRefreshScyroxBattery}
+            onInstallUdev={handleInstallUdev}
+            t={t}
+          />
+        )}
+
         {activeTab === "lighting" && (
           <LightingView
             config={config.keyboard}
@@ -440,6 +643,27 @@ export function App() {
             onRefreshDiagnostics={handleRefreshDiagnostics}
             onInstallSystemFix={handleInstallSystemFix}
             onUninstallSystemFix={handleUninstallSystemFix}
+            onInstallUdev={handleInstallUdev}
+            onCopy={handleCopy}
+            t={t}
+          />
+        )}
+
+        {activeTab === "scyrox" && (
+          <ScyroxView
+            status={scyroxStatus}
+            settings={scyroxSettings}
+            loadingSettings={loadingScyroxSettings}
+            busySystemAction={busySystemAction}
+            onRefreshBattery={handleRefreshScyroxBattery}
+            onReadSettings={() => handleReadScyroxSettings(false)}
+            onSetPollingRate={handleScyroxPollingRate}
+            onSetActiveDpi={handleScyroxActiveDpi}
+            onSetDpiCount={handleScyroxDpiCount}
+            onSetDpiStage={handleScyroxDpiStage}
+            onSetSensorOption={handleScyroxSensorOption}
+            onSetProfile={handleScyroxProfile}
+            onSetLongRange={handleScyroxLongRange}
             onInstallUdev={handleInstallUdev}
             onCopy={handleCopy}
             t={t}

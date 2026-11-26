@@ -41,7 +41,7 @@ const EMBED_UDEV_RULE: &str =
     include_str!("../../dongle-fix/src/70-ak820-dongle-keepalive.rules");
 const EMBED_SYSTEMD_UNIT: &str =
     include_str!("../../dongle-fix/src/ak820-dongle-keepalive@.service");
-const EMBED_PERMISSIONS_RULE: &str = include_str!("../../99-ajazz-ak820pro.rules");
+const EMBED_PERMISSIONS_RULE: &str = include_str!("../../99-peripherals-for-all.rules");
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -254,8 +254,9 @@ pub fn diagnose_dongle() -> DongleDiagnostics {
         Path::new("/etc/udev/rules.d/70-ak820-dongle-keepalive.rules").exists()
             && Path::new("/etc/systemd/system/ak820-dongle-keepalive@.service").exists();
 
-    let udev_permissions_installed = Path::new("/etc/udev/rules.d/99-ajazz-ak820pro.rules")
+    let udev_permissions_installed = Path::new("/etc/udev/rules.d/99-peripherals-for-all.rules")
         .exists()
+        || Path::new("/etc/udev/rules.d/99-ajazz-ak820pro.rules").exists()
         || Path::new("/etc/udev/rules.d/99-ajazz-keyboard.rules").exists();
 
     let kernel_quirk_active = fs::read_to_string("/proc/cmdline")
@@ -747,23 +748,25 @@ echo "Systemd keepalive fix removed."
     }
 }
 
-/// Install the user-level udev permission rules (`99-ajazz-ak820pro.rules`) via `pkexec`.
+/// Install the universal udev permission rules (`99-peripherals-for-all.rules`) via `pkexec`.
+/// Covers both Ajazz AK820 Pro (0x0c45) and Scyrox V8/V6 CompX (0x3554).
 pub fn install_udev_permissions(logger: &AppLogger) -> Result<String, String> {
-    let tmp_rule = std::env::temp_dir().join("99-ajazz-ak820pro.rules");
+    let tmp_rule = std::env::temp_dir().join("99-peripherals-for-all.rules");
     fs::write(&tmp_rule, EMBED_PERMISSIONS_RULE)
         .map_err(|e| format!("Failed writing temp udev rule: {e}"))?;
 
     let script = format!(
         r#"set -eu
-install -Dm644 '{}' /etc/udev/rules.d/99-ajazz-ak820pro.rules
+install -Dm644 '{}' /etc/udev/rules.d/99-peripherals-for-all.rules
 udevadm control --reload-rules
-udevadm trigger
-echo "udev permissions installed to /etc/udev/rules.d/99-ajazz-ak820pro.rules"
+udevadm trigger --subsystem-match=hidraw
+udevadm trigger --subsystem-match=usb
+echo "Universal udev permissions installed to /etc/udev/rules.d/99-peripherals-for-all.rules"
 "#,
         tmp_rule.display()
     );
 
-    logger.info("Requesting privilege elevation (pkexec) to install 99-ajazz-ak820pro.rules...");
+    logger.info("Requesting privilege elevation (pkexec) to install 99-peripherals-for-all.rules...");
     let output = Command::new("pkexec")
         .args(["sh", "-c", &script])
         .output()

@@ -31,9 +31,26 @@ interface PatchRelease {
 
 const RELEASES: PatchRelease[] = [
   {
+    version: "v0.2.0",
+    titleEn: "v0.2.0 — Multi-Device Home Hub & Scyrox V8 Linux Driver (Latest)",
+    titleEs: "v0.2.0 — Pantalla Home Multidispositivo y Driver Linux para Scyrox V8 (Actual)",
+    itemsEn: [
+      "Added a dedicated Home Device Hub startup screen displaying all detected supported peripherals with live status and battery telemetry.",
+      "Implemented native Rust HID driver for Scyrox V8 / V6 (CompX VID 0x3554: 8K Dongle 0xF5F7, 1K Dongle 0xF5F4, Wired 0xF5F6) with live battery percentage, charging detection, cell voltage (mV), firmware versions, polling rate (125–8000 Hz), DPI stages, and PAW3950 sensor settings.",
+      "Upgraded one-click udev installer to universal 99-peripherals-for-all.rules covering both Ajazz (0x0c45) and Scyrox/CompX (0x3554).",
+      "Refactored sidebar into a context-aware multi-device navigator with live Scyrox battery badge.",
+    ],
+    itemsEs: [
+      "Se añadió una pantalla de Inicio (Home) que muestra todos los dispositivos soportados detectados con estado y batería en vivo.",
+      "Driver nativo en Rust para el mouse Scyrox V8 / V6 (CompX VID 0x3554: Dongle 8K 0xF5F7, Dongle 1K 0xF5F4, Cable 0xF5F6) con porcentaje de batería, estado de carga, voltaje (mV), firmware, polling rate (125–8000 Hz), etapas DPI y ajustes del sensor PAW3950.",
+      "Regla udev universal 99-peripherals-for-all.rules instalable en un clic para Ajazz (0x0c45) y Scyrox/CompX (0x3554).",
+      "Barra lateral multidispositivo con insignia de batería en tiempo real del Scyrox V8.",
+    ],
+  },
+  {
     version: "v0.1.0",
-    titleEn: "v0.1.0 — Full Rust + Tauri v2 Rewrite & 2.4GHz Dongle Linux Fix (Latest)",
-    titleEs: "v0.1.0 — Reescritura Completa en Rust + Tauri v2 y Fix Dongle 2.4GHz (Actual)",
+    titleEn: "v0.1.0 — Full Rust + Tauri v2 Rewrite & 2.4GHz Dongle Linux Fix",
+    titleEs: "v0.1.0 — Reescritura Completa en Rust + Tauri v2 y Fix Dongle 2.4GHz",
     itemsEn: [
       "Rewrote the entire C++ backend (HID driver, TFT RGB565/GIF encoder, config persistence, logger) in memory-safe Rust.",
       "Replaced Dear ImGui with a modern Tauri v2 + React + Tailwind interface featuring an interactive 75% AK820 Pro visualizer, live GIF previews, drag-and-drop uploads, and 6 theme presets.",
@@ -95,6 +112,13 @@ const CREDITS = [
     badge: "2.4G Dongle Fix • MIT",
   },
   {
+    name: "Corentin Azais (azais-corentin)",
+    roleEn: "Author of the Scyrox Mouse HID Communication Protocol Specification — Documented CompX 0x3554 Report ID 0x08 battery, voltage, DPI & PAW3950 flash map",
+    roleEs: "Autor de la Especificación del Protocolo HID de Scyrox — Documentación de batería, voltaje, DPI y mapa flash PAW3950 (CompX 0x3554 Report ID 0x08)",
+    url: "https://github.com/azais-corentin/scyrox",
+    badge: "Scyrox HID Spec",
+  },
+  {
     name: "TaxMachine",
     roleEn: "Original creator of ajazz-keyboard-software-linux — Initial AK820 Pro HID protocol reverse engineering and C++ Linux base",
     roleEs: "Creador original de ajazz-keyboard-software-linux — Ingeniería inversa inicial del protocolo HID del AK820 Pro y base original en C++",
@@ -111,7 +135,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onCopy,
   t,
 }) => {
-  const [openRelease, setOpenRelease] = useState<string>("v0.1.0");
+  const [openRelease, setOpenRelease] = useState<string>("v0.2.0");
   const isEs = config.app.language === "es";
 
   const setAppPref = (patch: Partial<AppConfig["app"]>) => {
@@ -230,7 +254,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {t("credits_title")}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {CREDITS.map((c) => (
             <div key={c.name} className="surface-elevated flex flex-col gap-2 p-4">
               <div className="flex items-start justify-between gap-2">
