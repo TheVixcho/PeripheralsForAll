@@ -1,5 +1,7 @@
 output*.txt
-build/
-cmake-build-*/
+dist/
+node_modules/
+src-tauri/target/
+target/
 .cache/
-imgui.ini
+*.log
