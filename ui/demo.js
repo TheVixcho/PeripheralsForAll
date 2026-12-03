@@ -6,7 +6,7 @@
   if (vista) addEventListener("load", () => setTimeout(() => document.querySelector(`#nav [data-v="${vista}"]`)?.click(), 300));
   const ak = { detected: true, needs_udev: false, connected: true, wired: true, wireless: true, display_available: true, pid: 0x8009, pid_hex: "0x8009",
     wired_path: "/dev/hidraw3", wireless_path: "/dev/hidraw7", disp_path: "/dev/hidraw5", connection_summary: "USB + 2.4GHz", last_error: "", product_name: "AK820 Pro" };
-  const sx = { detected: true, connected: true, mouse_online: true, needs_udev: false, is_wired: false, pid: 0xf5f7, pid_hex: "0xf5f7", device_path: "/dev/hidraw9",
+  const sx = { detected: !location.search.includes("sinmouse"), connected: true, mouse_online: true, needs_udev: false, is_wired: false, pid: 0xf5f7, pid_hex: "0xf5f7", device_path: "/dev/hidraw9",
     model_name: "Scyrox V8", product_string: "SCYROX 8K Dongle", connection_type_label: "8K Dongle", max_polling_hz: 8000, mouse_fw: "1.0.7", dongle_fw: "1.1.2",
     battery_percent: 76, charging: false, voltage_mv: 3982, last_updated: "13:42:10", last_error: "" };
   const sxCfg = { profile_index: 0, polling_rate_hz: 4000, dpi_count: 4, current_dpi_index: 1,
@@ -21,7 +21,7 @@
     app: { language: new URLSearchParams(location.search).get("lang") || "en", auto_connect: true, dongle_keepalive_auto: true, show_all_devices: false, auto_sync_clock: true },
     ui_theme: { preset: new URLSearchParams(location.search).get("tema") || "manga", accent: "", border_radius: 0, density: "comfortable" } };
   const R = {
-    get_config: cfg, get_config_path: "~/.config/ak820proLED/config.json", get_device_status: ak, get_scyrox_status: sx, refresh_scyrox_battery: sx,
+    get_config: cfg, get_config_path: "~/.config/ak820proLED/config.json", get_device_status: ak, get_scyrox_status: sx, detect_devices: { ak820pro: true, scyrox: !location.search.includes("sinmouse") }, refresh_scyrox_battery: sx,
     read_scyrox_settings: sxCfg, scan_all_devices: { ak820pro: ak, scyrox_v8: sx }, reconnect_device: ak, apply_lighting: ak,
     get_dongle_keepalive_status: { enabled: true, state: "active", held_nodes: ["/dev/hidraw10", "/dev/hidraw11"], packets_drained: 42, last_report_hex: "05 01 00 00", last_report_time: "13:41:55", detail: "Holding verified vendor interfaces 0xFF60 + 0xFF59." },
     get_per_key_colors: Array.from({ length: 144 }, (_, i) => ({ key_index: i, r: 40 + (i * 3) % 90, g: 90 + (i * 5) % 80, b: 140 + (i * 2) % 60 })),

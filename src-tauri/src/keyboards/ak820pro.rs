@@ -37,7 +37,7 @@ const START_TIME_PKT: [u8; PACKET_LENGTH] = control_packet(TIME_COMMAND, 0x00, 0
 const CUSTOM_LIGHT_PKT: [u8; PACKET_LENGTH] = control_packet(CUSTOM_LIGHT_COMMAND, 0x00, 0x09);
 
 /// Scan Linux sysfs for physically connected AK820 Pro USB cable or 2.4GHz dongle (works without root).
-fn detect_ak820_sysfs() -> Option<u16> {
+pub fn detect_ak820_sysfs() -> Option<u16> {
     let Ok(entries) = fs::read_dir("/sys/bus/usb/devices") else {
         return None;
     };

@@ -40,7 +40,15 @@ const S = {
   tool: "brush", brush: "#7f9db1",
   dpiSel: 0, dpiDraft: 800, dpiColor: "#7f9db1", debounce: 4,
   ocupado: {}, arrastre: false, abrirVersion: "v0.3.0",
+  pres: { ak820pro: false, scyrox: false },
 };
+
+/* ¿Se muestra cada dispositivo? Solo si está conectado (USB/dongle visto en sysfs),
+   salvo que el usuario elija «todos los compatibles» en el inicio. */
+const verAk = () => !!(S.cfg?.app.show_all_devices || S.pres.ak820pro || S.ak?.connected || S.ak?.detected);
+const verSx = () => !!(S.cfg?.app.show_all_devices || S.pres.scyrox || S.sx?.detected);
+/* vistas visibles ahora, en orden: de aquí salen los números 1-9 */
+const vistasVisibles = () => VISTAS.filter((v) => (v.grupo !== "kb" || verAk()) && (v.grupo !== "mouse" || verSx()));
 
 /* ---------- avisos ---------- */
 let toastT = 0;
@@ -124,8 +132,8 @@ const V = {};
 
 V.home = () => {
   const all = S.cfg?.app.show_all_devices;
-  const akVivo = S.ak?.connected, akVisto = S.ak?.detected || akVivo;
-  const sxVisto = S.sx?.detected;
+  const akVivo = S.ak?.connected, akVisto = verAk();
+  const sxVisto = verSx();
   const udev = S.ak?.needs_udev || S.sx?.needs_udev || S.ka?.state === "permission_denied";
   const [ea, ta] = estAk(), [es, ts] = estSx();
   const bat = S.sx?.battery_percent;
@@ -377,13 +385,17 @@ function render() {
   if (!S.cfg) return;
   const v = VISTAS.find((x) => x.id === S.vista);
   const [ea] = estAk(), [es] = estSx(), [ek, tk] = estKa();
-  const akOff = !(S.ak?.connected || S.ak?.detected) ? " off" : "", sxOff = !S.sx?.detected ? " off" : "";
-  const item = (id, n, cls = "") => `<button class="${S.vista === id ? "sel" : ""}${cls}" data-a="ir" data-v="${id}"><span class="n">${n}</span>${t("nav_" + id)}</button>`;
-  $("#nav").innerHTML = `${item("home", 1)}
-    <div class="grp">${dot(ea)} ${t("grp_keyboard")} <span class="st">ak820</span></div>
-    ${item("lighting", 2, akOff)}${item("perkey", 3, akOff)}${item("tft", 4, akOff)}${item("macros", 5)}${item("device", 6)}
-    <div class="grp">${dot(es)} ${t("grp_mouse")} <span class="st">scyrox</span></div>${item("scyrox", 7, sxOff)}
-    <div class="grp">${t("grp_app")}</div>${item("settings", 8)}${item("logs", 9)}`;
+  const vis = vistasVisibles();
+  if (!vis.some((x) => x.id === S.vista)) { S.vista = "home"; return render(); }
+  const akOff = !S.pres.ak820pro && !S.ak?.connected ? " off" : "", sxOff = !S.pres.scyrox ? " off" : "";
+  const item = (id, cls = "") => vis.some((x) => x.id === id)
+    ? `<button class="${S.vista === id ? "sel" : ""}${cls}" data-a="ir" data-v="${id}"><span class="n">${vis.findIndex((x) => x.id === id) + 1}</span>${t("nav_" + id)}</button>` : "";
+  $("#nav").innerHTML = `${item("home")}
+    ${verAk() ? `<div class="grp">${dot(ea)} ${t("grp_keyboard")} <span class="st">ak820</span></div>
+    ${item("lighting", akOff)}${item("perkey", akOff)}${item("tft", akOff)}${item("macros")}${item("device")}` : ""}
+    ${verSx() ? `<div class="grp">${dot(es)} ${t("grp_mouse")} <span class="st">scyrox</span></div>${item("scyrox", sxOff)}` : ""}
+    ${!verAk() && !verSx() ? `<div class="grp">${dot("")} ${t("not_connected")}</div>` : ""}
+    <div class="grp">${t("grp_app")}</div>${item("settings")}${item("logs")}`;
   $("#navT").innerHTML = `<b>~/pfa</b><span class="sub">v0.3.0</span>`;
   $("#mainT").innerHTML = `<b>${esc(v.ruta)}</b><span class="sub">${t("nav_" + v.id)}</span><span class="r">${S.vista === "scyrox" ? esc(S.sx?.connection_type_label || "") : S.vista !== "home" && v.grupo === "kb" ? esc(S.ak?.connection_summary || "") : ""}</span>`;
 
@@ -397,9 +409,9 @@ function render() {
   // barra de métricas
   const bat = S.sx?.battery_percent;
   $("#bar").innerHTML = `<div class="mod px app">pfa</div>
-    <div class="mod px click" data-a="ir" data-v="lighting">${dot(ea)}<span class="s">ak820</span><span class="v">${esc(estAk()[1])}</span></div>
-    <div class="mod px click" data-a="ir" data-v="scyrox">${dot(es)}<span class="s">scyrox</span>${bat != null ? segs(bat, 10, bat <= 20 ? "var(--bad)" : "") : ""}<span class="v">${esc(estSx()[1])}</span>${S.sx?.charging ? '<span class="okc">⚡</span>' : ""}</div>
-    <div class="mod px click" data-a="ir" data-v="device">${dot(ek)}<span class="s">2.4g</span><span class="v">${esc(tk)}</span></div>
+    ${verAk() ? `<div class="mod px click" data-a="ir" data-v="lighting">${dot(ea)}<span class="s">ak820</span><span class="v">${esc(estAk()[1])}</span></div>` : ""}
+    ${verSx() ? `<div class="mod px click" data-a="ir" data-v="scyrox">${dot(es)}<span class="s">scyrox</span>${bat != null ? segs(bat, 10, bat <= 20 ? "var(--bad)" : "") : ""}<span class="v">${esc(estSx()[1])}</span>${S.sx?.charging ? '<span class="okc">⚡</span>' : ""}</div>` : ""}
+    ${verAk() ? `<div class="mod px click" data-a="ir" data-v="device">${dot(ek)}<span class="s">2.4g</span><span class="v">${esc(tk)}</span></div>` : ""}
     <div class="mod px crece"><span class="m">${t("keys_hint")}</span></div>
     <div class="mod px click" data-a="log-toggle" title="log"><span class="s">log</span><span class="v" id="nLogs">${S.logs.length}</span></div>
     <div class="mod px click" data-a="idioma" data-v="${IDIOMA === "es" ? "en" : "es"}"><span class="v">${IDIOMA}</span></div>
@@ -670,7 +682,7 @@ function grabarTecla(e, abajo) {
 addEventListener("keydown", (e) => {
   if (S.grabando) return grabarTecla(e, true);
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName)) return;
-  if (e.key >= "1" && e.key <= "9" && !e.ctrlKey && !e.altKey && !e.metaKey) ACC.ir(VISTAS[+e.key - 1].id);
+  if (e.key >= "1" && e.key <= "9" && !e.ctrlKey && !e.altKey && !e.metaKey) { const v = vistasVisibles()[+e.key - 1]; if (v) ACC.ir(v.id); }
 }, true);
 addEventListener("keyup", (e) => { if (S.grabando) grabarTecla(e, false); }, true);
 
@@ -686,6 +698,7 @@ async function iniciar() {
     call("get_per_key_colors"), call("get_macros"), call("list_gallery"), call("get_logs"), call("run_dongle_diagnostics").catch(() => null),
   ]);
   Object.assign(S, { cfg, cfgPath, ak, sx, ka, keys, macros, gal, diag, sys: { ...cfg.ak820_system } });
+  S.pres = await call("detect_devices").catch(() => S.pres);
   IDIOMA = cfg.app.language === "es" ? "es" : "en";
   if (gal.length) { S.tftUrl = gal[0].data_url; S.tftPath = gal[0].path; }
   aplicarTema(); render();
@@ -703,6 +716,20 @@ async function iniciar() {
 
   // tras la conexión automática del backend, refresca estados; batería cada 30 s (10 s en la vista del mouse)
   setTimeout(async () => { S.ak = await call("get_device_status"); S.sx = await call("refresh_scyrox_battery").catch(() => S.sx); render(); }, 1500);
+  // conectar / desconectar: se mira sysfs cada 2 s y, si cambia algo, se reescanea y la interfaz se adapta
+  setInterval(async () => {
+    const p = await call("detect_devices").catch(() => null);
+    if (!p || (p.ak820pro === S.pres.ak820pro && p.scyrox === S.pres.scyrox)) return;
+    const nuevos = [p.ak820pro && !S.pres.ak820pro && "AK820 Pro", p.scyrox && !S.pres.scyrox && "Scyrox"].filter(Boolean);
+    const fuera = [!p.ak820pro && S.pres.ak820pro && "AK820 Pro", !p.scyrox && S.pres.scyrox && "Scyrox"].filter(Boolean);
+    S.pres = p;
+    if (!p.scyrox) S.sxCfg = null;
+    await escanear(true).catch(() => {});
+    if (p.scyrox && S.vista === "scyrox") leerMouse(true);
+    if (nuevos.length) aviso("success", `${nuevos.join(", ")}: ${t("connected")}`);
+    if (fuera.length) aviso("warning", `${fuera.join(", ")}: ${t("disconnected")}`);
+    render();
+  }, 2000);
   let tick = 0;
   setInterval(async () => {
     tick++;

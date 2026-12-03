@@ -351,7 +351,7 @@ fn mid_to_model_name(mid: u8, fallback_product: &str) -> String {
 }
 
 #[derive(Debug, Clone)]
-struct SysfsScyroxCandidate {
+pub struct SysfsScyroxCandidate {
     pid: u16,
     is_wired: bool,
     product: String,
@@ -365,7 +365,7 @@ fn bytes_contain(haystack: &[u8], needle: &[u8]) -> bool {
 }
 
 /// Inspect sysfs for connected Scyrox (VID 0x3554) USB devices — works even without root/udev!
-fn scan_sysfs_scyrox() -> Vec<SysfsScyroxCandidate> {
+pub fn scan_sysfs_scyrox() -> Vec<SysfsScyroxCandidate> {
     let mut out = Vec::new();
     let Ok(usb_entries) = fs::read_dir("/sys/bus/usb/devices") else {
         return out;

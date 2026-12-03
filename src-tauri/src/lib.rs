@@ -91,6 +91,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::scan_all_devices,
+            commands::detect_devices,
             commands::get_config,
             commands::save_config,
             commands::get_config_path,

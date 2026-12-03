@@ -554,3 +554,21 @@ pub async fn set_scyrox_long_range(
         .await
         .map_err(|e| format!("Scyrox long-range task error: {e}"))?
 }
+
+// ======================= Presencia USB (sysfs, sin abrir HID) =======================
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DevicePresence {
+    pub ak820pro: bool,
+    pub scyrox: bool,
+}
+
+/// Lectura barata de /sys/bus/usb/devices: la interfaz la consulta cada pocos segundos
+/// para mostrar u ocultar cada dispositivo al conectarlo o desconectarlo.
+#[tauri::command]
+pub fn detect_devices() -> DevicePresence {
+    DevicePresence {
+        ak820pro: crate::keyboards::ak820pro::detect_ak820_sysfs().is_some(),
+        scyrox: !crate::mice::scyrox::scan_sysfs_scyrox().is_empty(),
+    }
+}
