@@ -20,7 +20,7 @@ use mice::scyrox::ScyroxMouse;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let logger = AppLogger::new();
-    logger.info("Starting PeripheralsForAll v0.2.0 (Rust + Tauri v2)...");
+    logger.info("Starting PeripheralsForAll v0.3.0 (Rust + Tauri v2, no Node)...");
 
     let initial_config = AppConfig::load();
     let keyboard = Ak820Pro::new(logger.clone());

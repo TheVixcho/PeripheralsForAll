@@ -1,6 +1,6 @@
-# PeripheralsForAll — Multi-Device Linux Peripheral Hub (Rust + Tauri v2)
+# PeripheralsForAll — Multi-Device Linux Peripheral Hub (Rust + Tauri v2, no Node)
 
-A modern, memory-safe **Rust + Tauri v2** desktop hub for configuring gaming peripherals on Linux — starting with a visual **Home Device Hub** that detects all supported hardware and gives each device its own tailored driver suite.
+A memory-safe **Rust + Tauri v2** native desktop hub (no Node.js, no npm) for configuring gaming peripherals on Linux — starting with a visual **Home Device Hub** that detects all supported hardware and gives each device its own tailored driver suite.
 
 ---
 
@@ -40,14 +40,15 @@ Unplug and replug your receiver/cable if permissions don't apply immediately.
 
 ## Build & Run
 
+Only **Rust** is needed. There is no Node.js, npm or web build step: the interface (`ui/`, plain HTML/CSS/JS) is embedded in the binary and shown in a native window.
+
 ### Prerequisites
 
 - **Rust** (`rustup` / `cargo`)
-- **Node.js** (`npm`)
-- **Linux system libraries** (Tauri v2 + `libudev`):
+- **System libraries** (WebKitGTK for the native window + `libudev`):
   - **Arch Linux / CachyOS**:
     ```bash
-    sudo pacman -S --needed webkit2gtk-4.1 base-devel curl wget file openssl appmenu-gtk-module libappindicator-gtk3 librsvg systemd-libs
+    sudo pacman -S --needed webkit2gtk-4.1 base-devel curl wget file openssl libappindicator-gtk3 librsvg systemd-libs
     ```
   - **Debian / Ubuntu**:
     ```bash
@@ -58,21 +59,31 @@ Unplug and replug your receiver/cable if permissions don't apply immediately.
     sudo dnf install webkit2gtk4.1-devel openssl-devel curl wget file libappindicator-gtk3-devel librsvg2-devel systemd-devel
     ```
 
-### Development & Build
+### Run
 
 ```bash
-npm install
-npm run tauri dev      # Development mode
-npm run tauri build    # Production bundle
+cargo run --release
 ```
 
-> **NVIDIA + Wayland Tip:** If WebKitGTK ever renders a blank window on specific Wayland/NVIDIA setups, launch with `WEBKIT_DISABLE_DMABUF_RENDERER=1 npm run tauri dev`.
+The binary ends up in `target/release/peripherals-for-all`; copy it anywhere and run it directly.
+
+> **Coming from v0.2.0?** `npm install` / `npm run tauri dev` are gone (the Node Tauri CLI was crashing with `Bus error (core dumped)` on some systems). Delete any old `node_modules/` folder and use `cargo run --release`.
+
+> **NVIDIA + Wayland:** if the window renders blank, launch with `WEBKIT_DISABLE_DMABUF_RENDERER=1 cargo run --release`.
+
+Optional installers (`.deb`, `.rpm`, AppImage): `cargo install tauri-cli --locked`, then `cd src-tauri && cargo tauri build`.
+
+### Interface
+
+Terminal-desktop look (tiled windows, btop-style boxes, live `tail -f` event log, bottom metrics bar), with **manga** (blue slate) and **terminal** (amber) themes and a custom accent color. Keys **1–9** switch views.
+
+To tweak the UI without hardware, open `ui/index.html?demo` in a browser (fake data; add `&vista=scyrox`, `&tema=terminal` or `&lang=es`).
 
 ---
 
 ## Credits & Attribution
 
-- **Vixcho ([TheVixcho](https://github.com/TheVixcho/PeripheralsForAll))** — Author & maintainer of *PeripheralsForAll*: Rust + Tauri v2 multi-device hub, modern UI, AK820 Pro & Scyrox V8 integration, EN/ES i18n.
+- **Vixcho ([TheVixcho](https://github.com/TheVixcho/PeripheralsForAll))** — Author & maintainer of *PeripheralsForAll*: Rust + Tauri v2 multi-device hub, terminal-desktop UI, AK820 Pro & Scyrox V8 integration, EN/ES i18n.
 - **Luke ([druby-luke](https://github.com/druby-luke/ak820-dongle-linux-fix))** — Creator of [`ak820-dongle-linux-fix`](https://github.com/druby-luke/ak820-dongle-linux-fix) (MIT License, Copyright © 2026 Luke): root-cause discovery of unpolled SONiX `0xFF60`/`0xFF59` vendor HID interfaces, 3-point target verification, sandboxed `systemd` + `udev` keepalive service, and diagnostics tooling.
 - **Corentin Azais ([azais-corentin](https://github.com/azais-corentin/scyrox))** — Author of the *Scyrox Mouse HID Communication Protocol Specification* documenting the CompX `0x3554` Report ID `0x08` battery, voltage, DPI, and PAW3950 flash layout.
 - **TaxMachine ([TaxMachine](https://github.com/TaxMachine/ajazz-keyboard-software-linux))** — Original creator of `ajazz-keyboard-software-linux` (initial AK820 Pro HID protocol reverse engineering and original C++ codebase).

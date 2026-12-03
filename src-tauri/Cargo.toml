@@ -1,7 +1,8 @@
 [package]
 name = "peripherals-for-all"
-version = "0.2.0"
-description = "Modern Rust + Tauri Linux peripheral suite for Ajazz AK820 Pro with integrated 2.4GHz dongle keepalive fix"
+version = "0.3.0"
+description = "Linux peripheral hub (Ajazz AK820 Pro, Scyrox V8) in Rust + Tauri, no Node required"
+default-run = "peripherals-for-all"
 authors = ["Vixcho", "TaxMachine (original C++ base)", "Luke / druby-luke (AK820 2.4G dongle Linux fix)"]
 license = "MIT"
 edition = "2021"
@@ -27,3 +28,8 @@ dirs = "6"
 base64 = "0.22"
 parking_lot = "0.12"
 thiserror = "2"
+
+# Sin Node/npm: `cargo run --release` ya incluye la interfaz (ui/) dentro del binario.
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

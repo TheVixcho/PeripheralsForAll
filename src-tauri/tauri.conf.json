@@ -1,21 +1,18 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "PeripheralsForAll",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "identifier": "io.github.thevixcho.peripheralsforall",
   "build": {
-    "beforeDevCommand": "npm run dev",
-    "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build",
-    "frontendDist": "../dist"
+    "frontendDist": "../ui"
   },
   "app": {
     "windows": [
       {
         "label": "main",
-        "title": "PeripheralsForAll — Linux Peripheral Hub",
-        "width": 1200,
-        "height": 790,
+        "title": "PeripheralsForAll",
+        "width": 1280,
+        "height": 820,
         "minWidth": 960,
         "minHeight": 660,
         "resizable": true,
@@ -24,7 +21,8 @@
     ],
     "security": {
       "csp": null
-    }
+    },
+    "withGlobalTauri": true
   },
   "bundle": {
     "active": true,

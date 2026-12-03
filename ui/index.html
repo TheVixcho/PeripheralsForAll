@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PeripheralsForAll</title>
+<link rel="stylesheet" href="estilo.css">
+<script src="demo.js"></script>
+<script src="i18n.js"></script>
+<script src="teclado.js"></script>
+</head>
+<body>
+<!-- Escritorio: navegación a la izquierda, ventana principal, registro tipo terminal y barra de métricas.
+     Estilo adaptado de stream-base (overlays/escritorio.html). -->
+<div class="wall"></div>
+<div id="app">
+  <aside class="win" id="navWin"><div class="tb" id="navT"></div><nav class="nav" id="nav"></nav></aside>
+  <main class="win on" id="mainWin"><div class="tb" id="mainT"></div><div class="body"><div id="vista"></div></div></main>
+  <section class="win" id="logWin"><div class="tb"><b>tail -f</b><span class="sub">pfa.log</span><span class="r">events</span></div><div class="body" style="padding:0"><div class="log" id="logMini"></div></div></section>
+  <footer class="bar" id="bar"></footer>
+</div>
+<div id="toast" class="px"></div>
+<script src="app.js"></script>
+</body>
+</html>
