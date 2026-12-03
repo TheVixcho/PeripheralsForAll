@@ -4,22 +4,32 @@ A memory-safe **Rust + Tauri v2** native desktop hub (no Node.js, no npm) for co
 
 ---
 
-## Supported Devices
+## Features
 
-### 1. Ajazz AK820 Pro (Keyboard — SONiX `0x0c45`)
-- **Dual Connection**: Wired USB (`0x8009` / `0x800a`) & 2.4GHz Wireless Dongle (`0xfdfd`).
-- **20 RGB Lighting Modes** with interactive 75% keyboard preview, rainbow toggle, brightness, speed, direction & auto-sleep.
-- **Per-Key RGB Matrix Painter**: Click-and-drag painting, right-click eyedropper, quick key groups (`WASD`, `Arrows`, `F1–F12`), and palette presets.
-- **0.85" TFT LCD & RTC Clock**: Drag-and-drop PNG/JPG/WebP/animated GIF uploads (`128×128` RGB565 LE), native animated preview, chunked transfer progress, local gallery (`~/.config/ak820proLED/gallery/`), and RTC clock sync.
-- **Macro Studio**: Live keyboard recorder & persistent JSON storage.
-- **Integrated 2.4GHz Dongle Sleep-Stall Fix** ([druby-luke/ak820-dongle-linux-fix](https://github.com/druby-luke/ak820-dongle-linux-fix)): both an automatic built-in Rust keepalive thread AND a one-click `pkexec` persistent `systemd` + `udev` installer (`dongle-fix/`) with live descriptor diagnostics.
+### Ajazz AK820 Pro (keyboard · `0c45`)
 
-### 2. Scyrox V8 / V6 (Mouse — CompX `0x3554`)
-- **Connections**: 8K Wireless Dongle (`0xF5F7`), Standard Wireless Dongle (`0xF5F4`), and Wired USB (`0xF5F6`).
-- **Live Battery & Power Telemetry**: Battery percentage (`0–100%`), charging status, cell voltage (`mV`), sleep/wake detection, mouse & dongle firmware versions, and automatic periodic refresh (displayed on the **Home** hub, **Sidebar**, and **Scyrox V8** dashboard).
-- **Polling Rate**: `125 / 250 / 500 / 1000 / 2000 / 4000 / 8000 Hz`.
-- **DPI Stages**: Read & write 1–8 stages (`50–26,000 DPI`, 50 DPI step) plus per-stage indicator LED colors and onboard profiles (`P1–P4`).
-- **PAW3950 Sensor & Power Tuning**: Lift-Off Distance (`0.7 / 1.0 / 2.0 mm`), Debounce (`0–30 ms`), Sleep Timeout (`10s–30m`), Motion Sync, Angle Snapping, Ripple Control, 20K Sensor Mode, Competitive Mode, Sensor LP/HP, and Long-Range RF mode.
+- [x] USB cable + 2.4GHz dongle connection
+- [x] 20 RGB lighting modes (brightness, speed, direction, auto-sleep)
+- [ ] Per-key RGB painter
+- [x] TFT screen: image / animated GIF upload (USB cable only)
+- [x] RTC clock sync
+- [x] Hardware settings (Win / Alt+F4 / Alt+Tab lock, Fn toggle, debounce)
+- [x] 2.4GHz dongle sleep-stall fix (built-in + systemd service)
+- [ ] Macros on the keyboard (they are recorded and saved on the PC, but not sent to the keyboard yet)
+
+### Scyrox V8 / V6 (mouse · `3554`)
+
+- [x] 8K dongle, standard dongle and USB cable
+- [x] Live battery, charging and voltage
+- [x] Polling rate up to 8000 Hz
+- [x] DPI stages (1–8, 50–26,000 DPI, colors) and profiles P1–P4
+- [x] PAW3950 sensor settings (LOD, debounce, motion sync, sleep…)
+
+### App
+
+- [x] Shows only the devices you have plugged in (updates live)
+- [x] One-click udev permissions installer
+- [x] English / Spanish
 
 ---
 
