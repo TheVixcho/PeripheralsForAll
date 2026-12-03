@@ -67,8 +67,6 @@ cargo run --release
 
 The binary ends up in `target/release/peripherals-for-all`; copy it anywhere and run it directly.
 
-> **Coming from v0.2.0?** `npm install` / `npm run tauri dev` are gone (the Node Tauri CLI was crashing with `Bus error (core dumped)` on some systems). Delete any old `node_modules/` folder and use `cargo run --release`.
-
 > **NVIDIA + Wayland:** if the window renders blank, launch with `WEBKIT_DISABLE_DMABUF_RENDERER=1 cargo run --release`.
 
 Optional installers (`.deb`, `.rpm`, AppImage): `cargo install tauri-cli --locked`, then `cd src-tauri && cargo tauri build`.
